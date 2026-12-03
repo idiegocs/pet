@@ -17,7 +17,7 @@
 - Arquitectura en tres capas (controller, service, entity) repetida de forma idéntica para especies, razas y mascotas.
 - Persistencia JPA sobre el esquema existente sin que Hibernate lo modifique.
 - Reglas de negocio en el servicio, con la base de datos como red de seguridad.
-- Tests de integración contra el mismo MySQL y el mismo esquema que en desarrollo.
+- Tests unitarios (Mockito) de servicios y controllers, y de integración contra el mismo MySQL y el mismo esquema que en desarrollo, con cobertura mínima verificada en cada build.
 
 **Non-Goals:**
 - Migraciones de esquema (Flyway/Liquibase).
@@ -202,9 +202,21 @@ Cualquier `DataIntegrityViolationException` no anticipada (carrera entre peticio
 ### 8. Documentación
 `springdoc-openapi-starter-webmvc-ui` publica `/v3/api-docs` y `/swagger-ui.html` sin anotar los controllers; se añade solo un bean `OpenAPI` con título y versión (tomada de `BuildProperties`, ya disponible).
 
-### 9. Tests
-`@SpringBootTest` + MockMvc contra MySQL 8.4 en Testcontainers (`@ServiceConnection`), inicializado con los mismos `db/init/*.sql`. Una `TestcontainersConfiguration` compartida, usada también por `PetApplicationTests`. Los tests que escriben datos son `@Transactional` (rollback al terminar) o limpian lo que crean.
-- *Alternativa*: H2. Descartada: no reproduce `ENUM`, la FK compuesta ni la collation `ai_ci`, que son el núcleo de las reglas a probar.
+### 9. Tests por capa y cobertura
+Cada API (especies, razas, mascotas) tiene su propio juego de tests en las tres capas:
+
+| Capa | Tipo de test | Herramientas | Qué cubre |
+|---|---|---|---|
+| repository | Integración | `@SpringBootTest` + Testcontainers, `@Transactional` | Consultas reales: collation `ai_ci`, FK, `ENUM`, valores generados por MySQL |
+| service | Unitario | JUnit 5 + Mockito (`@ExtendWith(MockitoExtension.class)`, `@Mock` repositorios, `@InjectMocks` servicio) | Cada regla de negocio (404, 400, 409, recuentos, valores por defecto), incluidos casos difíciles de provocar con datos reales |
+| controller | Unitario | `@WebMvcTest(XController.class)` + `@MockitoBean` del servicio + `ApiExceptionHandler` | Contrato HTTP: rutas, códigos, `Location`, JSON, `@Valid` y formato ProblemDetail con `errors[]` |
+| API completa | Extremo a extremo | `@SpringBootTest` + MockMvc + Testcontainers | Un recorrido por API (crear, consultar, actualizar, conflicto, borrar) contra MySQL real |
+
+- `TestcontainersConfiguration` es compartida; todos los tests de integración reutilizan el mismo contexto y el mismo contenedor.
+- **Cobertura con JaCoCo** (`jacoco-maven-plugin`): `./mvnw verify` ejecuta todos los tests, genera el informe en `target/site/jacoco/index.html` y **falla el build** si la cobertura de líneas de los paquetes `service`, `controller` y `exception` baja del 80 %. Entidades, DTOs, repositorios (interfaces), `config` y `PetApplication` quedan fuera del umbral porque no contienen lógica propia o se cubren por integración.
+- **Regresión**: cada tarea se da por terminada solo si `./mvnw verify` pasa completo, no solo sus tests nuevos.
+- *Alternativa*: solo tests de integración. Descartada: las reglas del servicio quedan acopladas a los datos de ejemplo y son lentas de ejecutar; los unitarios con Mockito las aíslan.
+- *Alternativa*: H2 para los tests de integración. Descartada: no reproduce `ENUM`, la FK compuesta ni la collation `ai_ci`.
 
 ## Risks / Trade-offs
 
