@@ -8,7 +8,7 @@ Regla de este plan: cada tarea es un commit. Al terminarla, `./mvnw test` pasa c
 
 ## 2. Especies (incluye la base común de errores y paginación)
 
-- [ ] 2.1 Crear `entity/Species` y `repository/SpeciesRepository` (con comprobación de nombre duplicado excluyendo un id). Verificar con un test de repositorio que lee las 3 especies de los datos de ejemplo y que detecta "perro" como duplicado de "Perro"
+- [x] 2.1 Crear `entity/Species` y `repository/SpeciesRepository` (con comprobación de nombre duplicado excluyendo un id). Verificar con un test de repositorio que lee las 3 especies de los datos de ejemplo y que detecta "perro" como duplicado de "Perro"
 - [ ] 2.2 Crear en `exception/` `NotFoundException`, `InvalidReferenceException` y `ConflictException`; `dto/SpeciesRequest` (anotaciones de validación), `dto/SpeciesResponse` y `dto/NamedRef`; y `service/SpeciesService` (listar, consultar, crear, actualizar, eliminar; nombre único → conflicto; borrado con razas o mascotas → conflicto con los recuentos). Verificar con un test de servicio: id inexistente → `NotFoundException`, "perro" duplicado → `ConflictException`, borrar Perro → `ConflictException` con los recuentos, y renombrar manteniendo su propio nombre funciona
 - [ ] 2.3 Crear `exception/ApiExceptionHandler` (ProblemDetail; propiedad `errors` en validación; 409 genérico para `DataIntegrityViolationException`), la configuración de páginas como `PagedModel` con `default-page-size: 20` y `max-page-size: 100`, y `controller/SpeciesController` en `/api/v1/species`. Verificar con tests HTTP todos los escenarios de `specs/species-management` y los de formato de errores de `specs/api-conventions` (404, JSON mal formado, 405); a mano, `curl localhost:8080/api/v1/species`
 
@@ -29,6 +29,7 @@ Regla de este plan: cada tarea es un commit. Al terminarla, `./mvnw test` pasa c
 - [ ] 5.1 Añadir en `config/` un bean `OpenAPI` con título y versión (de `BuildProperties`). Verificar con un test que `/v3/api-docs` responde 200 e incluye `/api/v1/species`, `/api/v1/breeds` y `/api/v1/pets`; a mano, abrir `http://localhost:8080/swagger-ui.html`
 - [ ] 5.2 Con `pet-mysql` y la aplicación arrancada, recorrer con `curl` o Swagger UI un ciclo completo (crear especie, raza y mascota; consultar; actualizar; intentar borrar la especie y recibir 409; borrar mascota, raza y especie) y verificar que las respuestas coinciden con las specs
 - [ ] 5.3 Actualizar `CLAUDE.md`: estructura en capas y regla de dependencias, que arranque y tests requieren MySQL/Docker, `ddl-auto: validate` con el esquema en `db/init/`, URL de Swagger UI y cómo ejecutar los tests de una capa; eliminar la nota de que la aplicación no está conectada a MySQL. Verificar que los comandos documentados funcionan tal como están escritos
+- [ ] 5.4 Subir la versión del `pom.xml` según SemVer de `0.0.1-SNAPSHOT` a `0.1.0` (MINOR: funcionalidad nueva compatible) y crear `CHANGELOG.md` con formato Keep a Changelog: sección `[Unreleased]` vacía y sección `[0.1.0]` con fecha y las novedades de este cambio en `Added` (conexión a MySQL, API REST de especies, razas y mascotas, errores Problem Details, paginación, Swagger UI) y `Changed` (la aplicación y los tests requieren MySQL/Docker). Verificar que tras `./mvnw package` el log de arranque y `/actuator/info` muestran la versión `0.1.0`
 
 ## Workflow follow-up
 

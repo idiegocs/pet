@@ -1,0 +1,53 @@
+package com.dc.pet.repository;
+
+import com.dc.pet.TestcontainersConfiguration;
+import com.dc.pet.entity.Species;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Sort;
+import org.springframework.transaction.annotation.Transactional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@SpringBootTest
+@Import(TestcontainersConfiguration.class)
+@Transactional
+class SpeciesRepositoryTest {
+
+    @Autowired
+    SpeciesRepository repository;
+
+    @Test
+    void leeLasEspeciesDeLosDatosDeEjemplo() {
+        assertThat(repository.findAll(Sort.by("name")))
+                .extracting(Species::getName)
+                .containsExactly("Conejo", "Gato", "Perro");
+    }
+
+    @Test
+    void detectaNombreDuplicadoSinDistinguirMayusculasNiAcentos() {
+        assertThat(repository.existsByName("perro")).isTrue();
+        assertThat(repository.existsByName("GATO")).isTrue();
+        assertThat(repository.existsByName("Hurón")).isFalse();
+    }
+
+    @Test
+    void alRenombrarNoCuentaSuPropioNombreComoDuplicado() {
+        Species perro = repository.findAll().stream()
+                .filter(s -> s.getName().equals("Perro"))
+                .findFirst().orElseThrow();
+
+        assertThat(repository.existsByNameAndIdNot("perro", perro.getId())).isFalse();
+        assertThat(repository.existsByNameAndIdNot("gato", perro.getId())).isTrue();
+    }
+
+    @Test
+    void alGuardarRellenaIdYFechaDeCreacionDesdeMySQL() {
+        Species huron = repository.saveAndFlush(new Species("Hurón"));
+
+        assertThat(huron.getId()).isNotNull();
+        assertThat(huron.getCreatedAt()).isNotNull();
+    }
+}
