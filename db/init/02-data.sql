@@ -1,4 +1,6 @@
 -- Datos de ejemplo para pruebas
+-- Los ficheros están en UTF-8: sin esto, el cliente mysql del contenedor los lee como latin1
+SET NAMES utf8mb4;
 
 INSERT INTO species (name) VALUES ('Perro'), ('Gato'), ('Conejo');
 

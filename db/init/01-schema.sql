@@ -1,4 +1,6 @@
 -- Modelo de datos de mascotas: especie -> raza -> mascota
+-- Los ficheros están en UTF-8: sin esto, el cliente mysql del contenedor los lee como latin1
+SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS species (
     id          BIGINT       NOT NULL AUTO_INCREMENT,
