@@ -59,8 +59,8 @@ public class SpeciesService {
         long pets = speciesRepository.countPets(id);
         if (breeds > 0 || pets > 0) {
             throw new ConflictException(
-                    "No se puede borrar la especie '%s': tiene %d razas y %d mascotas asociadas"
-                            .formatted(species.getName(), breeds, pets));
+                    "No se puede borrar la especie '%s': tiene %s y %s asociadas"
+                            .formatted(species.getName(), count(breeds, "raza"), count(pets, "mascota")));
         }
         speciesRepository.delete(species);
     }
@@ -72,5 +72,10 @@ public class SpeciesService {
 
     private static ConflictException duplicateName(String name) {
         return new ConflictException("Ya existe una especie con el nombre '%s'".formatted(name));
+    }
+
+    /** "1 raza", "4 razas", "0 mascotas"... */
+    private static String count(long n, String noun) {
+        return n == 1 ? "1 " + noun : n + " " + noun + "s";
     }
 }

@@ -184,8 +184,20 @@ class SpeciesServiceTest {
             when(repository.countBreeds(5L)).thenReturn(0L);
             when(repository.countPets(5L)).thenReturn(1L);
 
-            assertThatThrownBy(() -> service.delete(5L)).isInstanceOf(ConflictException.class);
+            assertThatThrownBy(() -> service.delete(5L))
+                    .isInstanceOf(ConflictException.class)
+                    .hasMessage("No se puede borrar la especie 'Hámster': tiene 0 razas y 1 mascota asociadas");
             verify(repository, never()).delete(any());
+        }
+
+        @Test
+        void conUnaRazaYUnaMascotaElMensajeVaEnSingular() {
+            when(repository.findById(4L)).thenReturn(Optional.of(species(4L, "Hurón")));
+            when(repository.countBreeds(4L)).thenReturn(1L);
+            when(repository.countPets(4L)).thenReturn(1L);
+
+            assertThatThrownBy(() -> service.delete(4L))
+                    .hasMessage("No se puede borrar la especie 'Hurón': tiene 1 raza y 1 mascota asociadas");
         }
 
         @Test
