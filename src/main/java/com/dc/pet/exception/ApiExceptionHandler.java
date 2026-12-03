@@ -7,13 +7,18 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import tools.jackson.databind.exc.MismatchedInputException;
+
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * Traduce las excepciones de la API a respuestas Problem Details (RFC 9457).
@@ -32,6 +37,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(NotFoundException.class)
     ProblemDetail handleNotFound(NotFoundException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(InvalidReferenceException.class)
+    ProblemDetail handleInvalidReference(InvalidReferenceException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
     @ExceptionHandler(ConflictException.class)
@@ -75,5 +85,33 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setDetail("La petición contiene datos inválidos");
         problem.setProperty("errors", errors);
         return handleExceptionInternal(ex, problem, headers, status, request);
+    }
+
+    /**
+     * Cuerpo ilegible. Si es JSON válido pero un valor no encaja con su tipo
+     * (p. ej. {@code "size":"HUGE"} o texto en un campo numérico), se indica
+     * el campo en {@code errors}; si el JSON está mal formado, solo el detalle.
+     */
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(
+            HttpMessageNotReadableException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, "El cuerpo de la petición no es válido");
+        if (ex.getCause() instanceof MismatchedInputException mismatch && !mismatch.getPath().isEmpty()) {
+            String field = mismatch.getPath().stream()
+                    .map(ref -> ref.getPropertyName() != null ? ref.getPropertyName() : "[" + ref.getIndex() + "]")
+                    .collect(Collectors.joining("."));
+            problem.setDetail("La petición contiene datos inválidos");
+            problem.setProperty("errors", List.of(new FieldError(field, invalidValueMessage(mismatch))));
+        }
+        return handleExceptionInternal(ex, problem, headers, status, request);
+    }
+
+    private static String invalidValueMessage(MismatchedInputException ex) {
+        Class<?> target = ex.getTargetType();
+        if (target != null && target.isEnum()) {
+            return "valor no válido; valores permitidos: " + Arrays.toString(target.getEnumConstants());
+        }
+        return "valor no válido para este campo";
     }
 }
