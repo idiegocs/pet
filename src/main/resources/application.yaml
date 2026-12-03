@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: pet
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  info:
+    java:
+      enabled: true
+    os:
+      enabled: true

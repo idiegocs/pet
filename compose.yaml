@@ -1,0 +1,24 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: pet-mysql
+    environment:
+      MYSQL_DATABASE: pet
+      MYSQL_USER: pet
+      MYSQL_PASSWORD: pet
+      MYSQL_ROOT_PASSWORD: root
+      TZ: Europe/Madrid
+    ports:
+      - "3306:3306"
+    volumes:
+      - pet-mysql-data:/var/lib/mysql
+      # Solo se ejecutan la primera vez, con el volumen vacío
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pet-mysql-data:
