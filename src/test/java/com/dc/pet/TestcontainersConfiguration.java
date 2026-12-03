@@ -19,8 +19,11 @@ public class TestcontainersConfiguration {
     @Bean
     @ServiceConnection
     MySQLContainer mysqlContainer() {
+        // Misma zona horaria que pet-mysql (compose.yaml), distinta de UTC, para
+        // que los tests detecten errores de conversión de fechas.
         return new MySQLContainer("mysql:8.4")
                 .withDatabaseName("pet")
+                .withEnv("TZ", "Europe/Madrid")
                 .withCopyFileToContainer(MountableFile.forHostPath("db/init/01-schema.sql"), INIT_DIR + "01-schema.sql")
                 .withCopyFileToContainer(MountableFile.forHostPath("db/init/02-data.sql"), INIT_DIR + "02-data.sql");
     }

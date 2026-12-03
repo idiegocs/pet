@@ -9,6 +9,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
@@ -69,5 +72,15 @@ class SpeciesRepositoryTest {
 
         assertThat(huron.getId()).isNotNull();
         assertThat(huron.getCreatedAt()).isNotNull();
+    }
+
+    /** MySQL corre en Europe/Madrid y la JVM en otra zona: el instante leído debe ser el real. */
+    @Test
+    void laFechaDeCreacionEsElInstanteReal() {
+        Instant before = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        Species huron = repository.saveAndFlush(new Species("Hurón"));
+        Instant after = Instant.now();
+
+        assertThat(huron.getCreatedAt()).isBetween(before.minusSeconds(1), after.plusSeconds(1));
     }
 }

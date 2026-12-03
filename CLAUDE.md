@@ -53,6 +53,7 @@ Las especificaciones de comportamiento están en `openspec/` (ver más abajo).
 - Los scripts **solo se ejecutan con el volumen vacío**: para aplicar cambios sobre una base existente hay que ejecutarlos a mano o recrear con `docker compose down -v`.
 - Modelo: `species` 1→N `breed` 1→N `pet`. `pet` guarda `species_id` y un `breed_id` opcional (NULL = mestizo). La FK compuesta `pet(breed_id, species_id) → breed(id, species_id)` impide asignar una raza de otra especie; `PetService` lo comprueba antes para devolver un 400 claro.
 - Las columnas `TINYINT UNSIGNED` se mapean como `Integer` con `@JdbcTypeCode(SqlTypes.TINYINT)`; las fechas que rellena MySQL, con `@Generated` e `insertable/updatable = false`.
+- Zona horaria: `pet-mysql` corre en Europe/Madrid. El driver se fuerza a UTC (`spring.datasource.hikari.data-source-properties`: `connectionTimeZone=UTC`, `forceConnectionTimeZoneToSession=true`); sin ello los `Instant` salen desplazados. El MySQL de los tests usa la misma zona para detectarlo (`laFechaDeCreacionEsElInstanteReal`).
 - La collation `utf8mb4_0900_ai_ci` hace que las comparaciones de nombres ignoren mayúsculas y acentos (unicidad de nombres y búsqueda de mascotas por nombre).
 - Ids de los datos de ejemplo: las especies son fijas (Perro 1, Gato 2, Conejo 3), pero **los ids de razas y mascotas dependen del orden de inserción** y no coinciden entre bases. En tests y pruebas manuales, buscarlas por nombre.
 
