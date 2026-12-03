@@ -85,6 +85,12 @@ class BreedRepositoryTest {
     }
 
     @Test
+    void cuentaLasMascotasDeCadaRaza() {
+        assertThat(repository.countPets(findByName("Labrador Retriever").getId())).isEqualTo(1);
+        assertThat(repository.countPets(findByName("Persa").getId())).isZero();
+    }
+
+    @Test
     void guardaUnaRazaConTodosSusCampos() {
         Species perro = speciesRepository.findById(PERRO).orElseThrow();
         Breed bulldog = new Breed(perro, "Bulldog Francés");
