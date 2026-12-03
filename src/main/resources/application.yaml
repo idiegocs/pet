@@ -1,6 +1,28 @@
 spring:
   application:
     name: pet
+  datasource:
+    url: jdbc:mysql://localhost:3306/pet
+    username: pet
+    password: pet
+    # Las fechas viajan en UTC aunque MySQL o la JVM estén en otra zona
+    # (pet-mysql usa Europe/Madrid): sin esto los Instant salen desplazados.
+    # Van como propiedades del driver, no en la URL, para aplicarse también
+    # cuando la URL la pone Testcontainers.
+    hikari:
+      data-source-properties:
+        connectionTimeZone: UTC
+        forceConnectionTimeZoneToSession: true
+  jpa:
+    # El esquema lo define db/init/*.sql; Hibernate solo comprueba que las entidades encajan
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  data:
+    web:
+      pageable:
+        default-page-size: 20
+        max-page-size: 100
 
 management:
   endpoints:
