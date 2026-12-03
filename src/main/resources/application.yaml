@@ -1,6 +1,15 @@
 spring:
   application:
     name: pet
+  datasource:
+    url: jdbc:mysql://localhost:3306/pet
+    username: pet
+    password: pet
+  jpa:
+    # El esquema lo define db/init/*.sql; Hibernate solo comprueba que las entidades encajan
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
 
 management:
   endpoints:
