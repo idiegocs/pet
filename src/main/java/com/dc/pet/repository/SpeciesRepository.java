@@ -20,11 +20,11 @@ public interface SpeciesRepository extends JpaRepository<Species, Long> {
     /** ¿Existe otra especie, distinta de {@code id}, con ese nombre? (para renombrar) */
     boolean existsByNameAndIdNot(String name, Long id);
 
-    /** Número de razas de la especie. SQL nativo: la entidad Breed se añade más adelante. */
-    @Query(value = "SELECT COUNT(*) FROM breed WHERE species_id = :speciesId", nativeQuery = true)
+    /** Número de razas de la especie. */
+    @Query("SELECT COUNT(b) FROM Breed b WHERE b.species.id = :speciesId")
     long countBreeds(@Param("speciesId") Long speciesId);
 
-    /** Número de mascotas de la especie. SQL nativo: la entidad Pet se añade más adelante. */
-    @Query(value = "SELECT COUNT(*) FROM pet WHERE species_id = :speciesId", nativeQuery = true)
+    /** Número de mascotas de la especie. */
+    @Query("SELECT COUNT(p) FROM Pet p WHERE p.species.id = :speciesId")
     long countPets(@Param("speciesId") Long speciesId);
 }

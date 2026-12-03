@@ -81,6 +81,24 @@ class BreedRequestValidationTest {
     }
 
     @Test
+    void descripcionTieneLongitudMaxima() {
+        assertThat(invalidFields(new BreedRequest(1L, "X", null, null, null, null, "x".repeat(16_001))))
+                .containsExactly("description");
+        assertThat(invalidFields(new BreedRequest(1L, "X", null, null, null, null, "x".repeat(16_000))))
+                .isEmpty();
+    }
+
+    @Test
+    void losTextosSeRecortanAntesDeValidar() {
+        BreedRequest request = new BreedRequest(1L, " " + "x".repeat(100) + " ", null, "  ", null, null, " Curioso. ");
+
+        assertThat(invalidFields(request)).isEmpty();
+        assertThat(request.name()).hasSize(100);
+        assertThat(request.originCountry()).isNull();
+        assertThat(request.description()).isEqualTo("Curioso.");
+    }
+
+    @Test
     void laEspecieSoloEsObligatoriaAlCrear() {
         BreedRequest sinEspecie = new BreedRequest(null, "Beagle", null, null, null, null, null);
 

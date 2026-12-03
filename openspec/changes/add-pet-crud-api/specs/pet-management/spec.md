@@ -76,7 +76,11 @@ Toda respuesta que devuelva una mascota SHALL incluir `id`, `name`, `species` (c
 - **THEN** recibe 204 y una consulta posterior a ese id devuelve 404
 
 ### Requirement: Validación de una mascota
-Al crear o actualizar, la API MUST rechazar con 400 (indicando cada campo inválido): `name` ausente, vacío o de más de 100 caracteres; `speciesId` ausente; `sex` distinto de `MALE`, `FEMALE`, `UNKNOWN`; `birthDate` futura; `weightKg` no positivo o mayor que 999.99; `color` de más de 50 caracteres; `microchip` de más de 20 caracteres.
+Al crear o actualizar, la API MUST rechazar con 400 (indicando cada campo inválido): `name` ausente, vacío o de más de 100 caracteres; `speciesId` ausente; `sex` distinto de `MALE`, `FEMALE`, `UNKNOWN`; `birthDate` futura; `weightKg` no positivo, mayor que 999.99 o con más de 2 decimales; `color` de más de 50 caracteres; `microchip` de más de 20 caracteres; `notes` de más de 16.000 caracteres.
+
+#### Scenario: Peso con más de dos decimales
+- **WHEN** el cliente envía `weightKg` = 0.001
+- **THEN** recibe 400 y el error indica el campo `weightKg`, en lugar de que MySQL lo redondee
 
 #### Scenario: Falta el nombre
 - **WHEN** el cliente crea una mascota sin `name`

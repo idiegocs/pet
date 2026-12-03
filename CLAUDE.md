@@ -40,7 +40,7 @@ Capas en `com.dc.pet`, con dependencias en un solo sentido: `controller → serv
 - `service/`: reglas de negocio y único sitio con `@Transactional` (`readOnly` a nivel de clase). Reciben y devuelven DTOs. Las reglas que dependen de datos (existencia, raza de la especie, unicidad, dependientes) van aquí, no en anotaciones.
 - `repository/`: Spring Data JPA. Filtros opcionales con `Specification` (métodos estáticos en la propia interfaz) y `@EntityGraph` para cargar especie/raza sin consultas N+1.
 - `entity/`: mapeo JPA del esquema existente.
-- `dto/`: records `*Request` (validación con anotaciones; `OnCreate` es un grupo para campos obligatorios solo en el alta) y `*Response` con `from(entidad)`; `NamedRef(id, name)` incrusta especie/raza.
+- `dto/`: records `*Request` (validación con anotaciones que reflejan los tipos de columna; el constructor recorta los textos y pasa a null los opcionales en blanco, antes de validar; `OnCreate` es un grupo para campos obligatorios solo en el alta) y `*Response` con `from(entidad)`; `NamedRef(id, name)` incrusta especie/raza.
 - `exception/`: `NotFoundException` (404), `InvalidReferenceException` (400), `ConflictException` (409) y `ApiExceptionHandler`, que devuelve todo error como Problem Details (RFC 9457) con `errors[]` (`field`, `message`) en los fallos de validación y de tipo (p. ej. enum inválido).
 - `config/`: `StartupVersionLogger` y `OpenApiConfig`.
 

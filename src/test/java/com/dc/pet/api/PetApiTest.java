@@ -221,6 +221,38 @@ class PetApiTest {
                 .andExpect(jsonPath("$.errors[0].field").value("weightKg"));
     }
 
+    /** Antes llegaban a MySQL: el peso se redondeaba (o violaba el CHECK → 409) y el texto largo daba 409. */
+    @Test
+    void pesoConTresDecimalesYNotasDemasiadoLargasDevuelven400ConElCampo() throws Exception {
+        mvc.perform(post("/api/v1/pets")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{\"name\":\"Kira\",\"speciesId\":%d,\"weightKg\":0.001}", PERRO)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("weightKg"));
+
+        mvc.perform(post("/api/v1/pets")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{\"name\":\"Kira\",\"speciesId\":%d,\"notes\":\"%s\"}", PERRO, "x".repeat(70_000))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("notes"));
+    }
+
+    @Test
+    void elAltaDevuelveLosMismosValoresQueLuegoSeLeen() throws Exception {
+        String location = mvc.perform(post("/api/v1/pets")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{\"name\":\"  Kira  \",\"speciesId\":%d,\"weightKg\":8.75,\"microchip\":\"   \"}", PERRO)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Kira"))
+                .andExpect(jsonPath("$.microchip").value(nullValue()))
+                .andReturn().getResponse().getHeader("Location");
+
+        mvc.perform(get(location))
+                .andExpect(jsonPath("$.name").value("Kira"))
+                .andExpect(jsonPath("$.weightKg").value(8.75))
+                .andExpect(jsonPath("$.microchip").value(nullValue()));
+    }
+
     @Test
     void jsonMalFormadoYMetodoNoPermitidoSonProblemDetails() throws Exception {
         mvc.perform(post("/api/v1/pets").contentType(MediaType.APPLICATION_JSON).content("{\"name\":"))

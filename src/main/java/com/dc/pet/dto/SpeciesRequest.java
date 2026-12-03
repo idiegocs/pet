@@ -9,4 +9,8 @@ import jakarta.validation.constraints.Size;
 public record SpeciesRequest(
         @NotBlank @Size(max = 50) String name
 ) {
+
+    public SpeciesRequest {
+        name = Text.strip(name);
+    }
 }

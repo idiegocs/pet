@@ -75,6 +75,40 @@ class PetRequestValidationTest {
     }
 
     @Test
+    void pesoConMasDeDosDecimalesEsInvalido() {
+        assertThat(invalidFields(pet("Kira", 1L, null, null, "8.75", null))).isEmpty();
+        assertThat(invalidFields(pet("Kira", 1L, null, null, "8.756", null))).containsExactly("weightKg");
+        assertThat(invalidFields(pet("Kira", 1L, null, null, "0.001", null))).containsExactly("weightKg");
+    }
+
+    @Test
+    void notasTienenLongitudMaxima() {
+        PetRequest largas = new PetRequest("Kira", 1L, null, null, null, null, null, null, null, "x".repeat(16_001));
+        PetRequest justas = new PetRequest("Kira", 1L, null, null, null, null, null, null, null, "x".repeat(16_000));
+
+        assertThat(invalidFields(largas)).containsExactly("notes");
+        assertThat(invalidFields(justas)).isEmpty();
+    }
+
+    @Test
+    void losTextosSeRecortanAntesDeValidar() {
+        PetRequest request = pet(" " + "x".repeat(100) + " ", 1L, null, "  ", null, "  941000024680135  ");
+
+        assertThat(invalidFields(request)).isEmpty();
+        assertThat(request.name()).hasSize(100);
+        assertThat(request.color()).isNull();
+        assertThat(request.microchip()).isEqualTo("941000024680135");
+    }
+
+    @Test
+    void microchipEnBlancoLargoPasaANullYEsValido() {
+        PetRequest request = pet("Kira", 1L, null, null, null, " ".repeat(22));
+
+        assertThat(invalidFields(request)).isEmpty();
+        assertThat(request.microchip()).isNull();
+    }
+
+    @Test
     void colorYMicrochipTienenLongitudMaxima() {
         assertThat(invalidFields(pet("Kira", 1L, null, "x".repeat(51), null, "1".repeat(21))))
                 .containsExactlyInAnyOrder("color", "microchip");

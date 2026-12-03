@@ -61,7 +61,11 @@ La especie de una raza MUST NOT cambiar después de crearla. Si el cuerpo de `PU
 - **THEN** recibe 200
 
 ### Requirement: Validación de una raza
-Al crear o actualizar, la API MUST rechazar con 400 (indicando cada campo inválido): `name` ausente, vacío o de más de 100 caracteres; `speciesId` ausente al crear; `size` distinto de `TOY`, `SMALL`, `MEDIUM`, `LARGE`, `GIANT`; `originCountry` de más de 100 caracteres; esperanza de vida fuera de 1–50 años; `lifeExpectancyMin` mayor que `lifeExpectancyMax`.
+Al crear o actualizar, la API MUST rechazar con 400 (indicando cada campo inválido): `name` ausente, vacío o de más de 100 caracteres; `speciesId` ausente al crear; `size` distinto de `TOY`, `SMALL`, `MEDIUM`, `LARGE`, `GIANT`; `originCountry` de más de 100 caracteres; esperanza de vida fuera de 1–50 años; `lifeExpectancyMin` mayor que `lifeExpectancyMax`; `description` de más de 16.000 caracteres.
+
+#### Scenario: Descripción demasiado larga
+- **WHEN** el cliente envía una `description` de más de 16.000 caracteres
+- **THEN** recibe 400 y el error indica el campo `description`, no 409
 
 #### Scenario: Esperanza de vida incoherente
 - **WHEN** el cliente envía `lifeExpectancyMin` = 15 y `lifeExpectancyMax` = 10

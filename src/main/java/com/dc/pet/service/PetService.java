@@ -46,11 +46,11 @@ public class PetService {
     public PetResponse create(PetRequest request) {
         Species species = getSpecies(request.speciesId());
         Breed breed = getBreed(request.breedId(), species);
-        String microchip = normalize(request.microchip());
+        String microchip = request.microchip();
         if (microchip != null && petRepository.existsByMicrochip(microchip)) {
             throw duplicateMicrochip(microchip);
         }
-        Pet pet = new Pet(request.name().strip(), species);
+        Pet pet = new Pet(request.name(), species);
         apply(pet, request, breed, microchip);
         return PetResponse.from(petRepository.save(pet));
     }
@@ -64,11 +64,11 @@ public class PetService {
         Pet pet = getPet(id);
         Species species = getSpecies(request.speciesId());
         Breed breed = getBreed(request.breedId(), species);
-        String microchip = normalize(request.microchip());
+        String microchip = request.microchip();
         if (microchip != null && petRepository.existsByMicrochipAndIdNot(microchip, id)) {
             throw duplicateMicrochip(microchip);
         }
-        pet.setName(request.name().strip());
+        pet.setName(request.name());
         pet.setSpecies(species);
         apply(pet, request, breed, microchip);
         // Fuerza el UPDATE para que Hibernate relea el updated_at que pone MySQL.
@@ -117,11 +117,6 @@ public class PetService {
                     .formatted(breed.getName(), species.getName()));
         }
         return breed;
-    }
-
-    /** Un microchip en blanco se guarda como null, para no chocar con el índice único. */
-    private static String normalize(String microchip) {
-        return microchip == null || microchip.isBlank() ? null : microchip.strip();
     }
 
     private static ConflictException duplicateMicrochip(String microchip) {

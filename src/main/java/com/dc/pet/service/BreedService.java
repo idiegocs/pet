@@ -43,7 +43,7 @@ public class BreedService {
         Species species = speciesRepository.findById(request.speciesId())
                 .orElseThrow(() -> new InvalidReferenceException(
                         "No existe la especie con id %d".formatted(request.speciesId())));
-        String name = request.name().strip();
+        String name = request.name();
         if (breedRepository.existsBySpeciesIdAndName(species.getId(), name)) {
             throw duplicateName(name, species);
         }
@@ -63,7 +63,7 @@ public class BreedService {
         if (request.speciesId() != null && !request.speciesId().equals(species.getId())) {
             throw new InvalidReferenceException("La especie de una raza no se puede cambiar");
         }
-        String name = request.name().strip();
+        String name = request.name();
         if (breedRepository.existsBySpeciesIdAndNameAndIdNot(species.getId(), name, id)) {
             throw duplicateName(name, species);
         }

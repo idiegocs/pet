@@ -56,3 +56,21 @@ La aplicación SHALL publicar la especificación OpenAPI de la API en `/v3/api-d
 #### Scenario: Abrir Swagger UI
 - **WHEN** el usuario abre `/swagger-ui.html` en el navegador
 - **THEN** ve los endpoints de `/api/v1/species`, `/api/v1/breeds` y `/api/v1/pets`, con sus esquemas de petición y respuesta
+
+### Requirement: Normalización de textos
+Los textos de las peticiones MUST recortarse (espacios de los extremos) antes de validarlos y guardarlos, de modo que los límites de longitud se apliquen al valor guardado. Los textos opcionales que queden en blanco MUST guardarse como `null`.
+
+#### Scenario: Nombre con espacios
+- **WHEN** el cliente crea una mascota con `name` = "  Kira  "
+- **THEN** recibe 201 y la mascota se llama "Kira"
+
+#### Scenario: Microchip en blanco
+- **WHEN** el cliente crea una mascota con `microchip` formado solo por espacios
+- **THEN** recibe 201 y la mascota tiene `microchip` = `null`
+
+### Requirement: Fechas en UTC
+Las fechas con hora de las respuestas (`createdAt`, `updatedAt`) MUST expresarse en UTC (ISO 8601 con `Z`) y corresponder al instante real del cambio, sea cual sea la zona horaria de MySQL o de la aplicación.
+
+#### Scenario: Alta reciente
+- **WHEN** el cliente crea un recurso
+- **THEN** su `createdAt` coincide con la hora UTC actual

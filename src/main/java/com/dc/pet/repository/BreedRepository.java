@@ -36,8 +36,8 @@ public interface BreedRepository extends JpaRepository<Breed, Long>, JpaSpecific
     /** ¿Existe en la especie otra raza, distinta de {@code id}, con ese nombre? (para renombrar) */
     boolean existsBySpeciesIdAndNameAndIdNot(Long speciesId, String name, Long id);
 
-    /** Número de mascotas con esta raza. SQL nativo: la entidad Pet se añade más adelante. */
-    @Query(value = "SELECT COUNT(*) FROM pet WHERE breed_id = :breedId", nativeQuery = true)
+    /** Número de mascotas con esta raza. */
+    @Query("SELECT COUNT(p) FROM Pet p WHERE p.breed.id = :breedId")
     long countPets(@Param("breedId") Long breedId);
 
     /** Filtro opcional por especie: sin {@code speciesId} no restringe nada. */

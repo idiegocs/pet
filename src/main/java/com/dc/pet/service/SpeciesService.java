@@ -34,7 +34,7 @@ public class SpeciesService {
 
     @Transactional
     public SpeciesResponse create(SpeciesRequest request) {
-        String name = request.name().strip();
+        String name = request.name();
         if (speciesRepository.existsByName(name)) {
             throw duplicateName(name);
         }
@@ -44,7 +44,7 @@ public class SpeciesService {
     @Transactional
     public SpeciesResponse update(Long id, SpeciesRequest request) {
         Species species = getSpecies(id);
-        String name = request.name().strip();
+        String name = request.name();
         if (speciesRepository.existsByNameAndIdNot(name, id)) {
             throw duplicateName(name);
         }

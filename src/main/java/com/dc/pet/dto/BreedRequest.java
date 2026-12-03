@@ -23,8 +23,14 @@ public record BreedRequest(
         @Size(max = 100) String originCountry,
         @Min(1) @Max(50) Integer lifeExpectancyMin,
         @Min(1) @Max(50) Integer lifeExpectancyMax,
-        String description
+        @Size(max = Text.TEXT_MAX_LENGTH) String description
 ) {
+
+    public BreedRequest {
+        name = Text.strip(name);
+        originCountry = Text.stripToNull(originCountry);
+        description = Text.stripToNull(description);
+    }
 
     /** Regla entre dos campos; aparece en {@code errors} como el campo {@code lifeExpectancyRangeValid}. */
     @JsonIgnore
