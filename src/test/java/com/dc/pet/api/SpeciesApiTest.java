@@ -1,7 +1,8 @@
 package com.dc.pet.api;
 
 import com.dc.pet.TestcontainersConfiguration;
-import com.dc.pet.repository.SpeciesRepository;
+import com.dc.pet.repository.BreedRepository;
+import com.dc.pet.repository.PetRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -41,7 +42,10 @@ class SpeciesApiTest {
     MockMvc mvc;
 
     @Autowired
-    SpeciesRepository repository;
+    BreedRepository breedRepository;
+
+    @Autowired
+    PetRepository petRepository;
 
     @Test
     void listaLasEspeciesOrdenadasPorNombre() throws Exception {
@@ -110,8 +114,8 @@ class SpeciesApiTest {
 
         mvc.perform(get("/api/v1/species/{id}", GATO))
                 .andExpect(jsonPath("$.name").value("Gato doméstico"));
-        assertThat(repository.countBreeds(GATO)).isEqualTo(3);
-        assertThat(repository.countPets(GATO)).isEqualTo(1);
+        assertThat(breedRepository.countBySpeciesId(GATO)).isEqualTo(3);
+        assertThat(petRepository.countBySpeciesId(GATO)).isEqualTo(1);
     }
 
     @Test

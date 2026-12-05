@@ -5,6 +5,8 @@ import com.dc.pet.dto.SpeciesResponse;
 import com.dc.pet.entity.Species;
 import com.dc.pet.exception.ConflictException;
 import com.dc.pet.exception.NotFoundException;
+import com.dc.pet.repository.BreedRepository;
+import com.dc.pet.repository.PetRepository;
 import com.dc.pet.repository.SpeciesRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -23,6 +25,8 @@ public class SpeciesService {
     private static final String RESOURCE = "especie";
 
     private final SpeciesRepository speciesRepository;
+    private final BreedRepository breedRepository;
+    private final PetRepository petRepository;
 
     public Page<SpeciesResponse> findAll(Pageable pageable) {
         return speciesRepository.findAll(pageable).map(SpeciesResponse::from);
@@ -55,8 +59,8 @@ public class SpeciesService {
     @Transactional
     public void delete(Long id) {
         Species species = getSpecies(id);
-        long breeds = speciesRepository.countBreeds(id);
-        long pets = speciesRepository.countPets(id);
+        long breeds = breedRepository.countBySpeciesId(id);
+        long pets = petRepository.countBySpeciesId(id);
         if (breeds > 0 || pets > 0) {
             throw new ConflictException(
                     "No se puede borrar la especie '%s': tiene %s y %s asociadas"

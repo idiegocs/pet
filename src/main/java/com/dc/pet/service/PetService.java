@@ -100,8 +100,7 @@ public class PetService {
 
     private Species getSpecies(Long speciesId) {
         return speciesRepository.findById(speciesId)
-                .orElseThrow(() -> new InvalidReferenceException(
-                        "No existe la especie con id %d".formatted(speciesId)));
+                .orElseThrow(() -> InvalidReferenceException.missing("especie", speciesId));
     }
 
     /** La raza es opcional; si viene, tiene que existir y ser de la especie indicada. */
@@ -110,8 +109,7 @@ public class PetService {
             return null;
         }
         Breed breed = breedRepository.findById(breedId)
-                .orElseThrow(() -> new InvalidReferenceException(
-                        "No existe la raza con id %d".formatted(breedId)));
+                .orElseThrow(() -> InvalidReferenceException.missing("raza", breedId));
         if (!breed.getSpecies().getId().equals(species.getId())) {
             throw new InvalidReferenceException("La raza '%s' no pertenece a la especie '%s'"
                     .formatted(breed.getName(), species.getName()));

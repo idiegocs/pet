@@ -5,6 +5,8 @@ import com.dc.pet.dto.SpeciesResponse;
 import com.dc.pet.entity.Species;
 import com.dc.pet.exception.ConflictException;
 import com.dc.pet.exception.NotFoundException;
+import com.dc.pet.repository.BreedRepository;
+import com.dc.pet.repository.PetRepository;
 import com.dc.pet.repository.SpeciesRepository;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -29,13 +31,19 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Test unitario: el repositorio está mockeado, no hay Spring ni base de datos.
+ * Test unitario: los repositorios están mockeados, no hay Spring ni base de datos.
  */
 @ExtendWith(MockitoExtension.class)
 class SpeciesServiceTest {
 
     @Mock
     SpeciesRepository repository;
+
+    @Mock
+    BreedRepository breedRepository;
+
+    @Mock
+    PetRepository petRepository;
 
     @InjectMocks
     SpeciesService service;
@@ -158,8 +166,8 @@ class SpeciesServiceTest {
         void borraSiNoTieneDependientes() {
             Species huron = species(4L, "Hurón");
             when(repository.findById(4L)).thenReturn(Optional.of(huron));
-            when(repository.countBreeds(4L)).thenReturn(0L);
-            when(repository.countPets(4L)).thenReturn(0L);
+            when(breedRepository.countBySpeciesId(4L)).thenReturn(0L);
+            when(petRepository.countBySpeciesId(4L)).thenReturn(0L);
 
             service.delete(4L);
 
@@ -169,8 +177,8 @@ class SpeciesServiceTest {
         @Test
         void conRazasYMascotasLanzaConflictConLosRecuentos() {
             when(repository.findById(1L)).thenReturn(Optional.of(species(1L, "Perro")));
-            when(repository.countBreeds(1L)).thenReturn(4L);
-            when(repository.countPets(1L)).thenReturn(3L);
+            when(breedRepository.countBySpeciesId(1L)).thenReturn(4L);
+            when(petRepository.countBySpeciesId(1L)).thenReturn(3L);
 
             assertThatThrownBy(() -> service.delete(1L))
                     .isInstanceOf(ConflictException.class)
@@ -181,8 +189,8 @@ class SpeciesServiceTest {
         @Test
         void soloConMascotasTambienLanzaConflict() {
             when(repository.findById(5L)).thenReturn(Optional.of(species(5L, "Hámster")));
-            when(repository.countBreeds(5L)).thenReturn(0L);
-            when(repository.countPets(5L)).thenReturn(1L);
+            when(breedRepository.countBySpeciesId(5L)).thenReturn(0L);
+            when(petRepository.countBySpeciesId(5L)).thenReturn(1L);
 
             assertThatThrownBy(() -> service.delete(5L))
                     .isInstanceOf(ConflictException.class)
@@ -193,8 +201,8 @@ class SpeciesServiceTest {
         @Test
         void conUnaRazaYUnaMascotaElMensajeVaEnSingular() {
             when(repository.findById(4L)).thenReturn(Optional.of(species(4L, "Hurón")));
-            when(repository.countBreeds(4L)).thenReturn(1L);
-            when(repository.countPets(4L)).thenReturn(1L);
+            when(breedRepository.countBySpeciesId(4L)).thenReturn(1L);
+            when(petRepository.countBySpeciesId(4L)).thenReturn(1L);
 
             assertThatThrownBy(() -> service.delete(4L))
                     .hasMessage("No se puede borrar la especie 'Hurón': tiene 1 raza y 1 mascota asociadas");

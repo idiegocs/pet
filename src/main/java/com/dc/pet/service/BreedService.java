@@ -8,6 +8,7 @@ import com.dc.pet.exception.ConflictException;
 import com.dc.pet.exception.InvalidReferenceException;
 import com.dc.pet.exception.NotFoundException;
 import com.dc.pet.repository.BreedRepository;
+import com.dc.pet.repository.PetRepository;
 import com.dc.pet.repository.SpeciesRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -27,6 +28,7 @@ public class BreedService {
 
     private final BreedRepository breedRepository;
     private final SpeciesRepository speciesRepository;
+    private final PetRepository petRepository;
 
     /** Lista las razas, opcionalmente solo las de una especie ({@code speciesId} puede ser null). */
     public Page<BreedResponse> findAll(Long speciesId, Pageable pageable) {
@@ -41,8 +43,7 @@ public class BreedService {
     @Transactional
     public BreedResponse create(BreedRequest request) {
         Species species = speciesRepository.findById(request.speciesId())
-                .orElseThrow(() -> new InvalidReferenceException(
-                        "No existe la especie con id %d".formatted(request.speciesId())));
+                .orElseThrow(() -> InvalidReferenceException.missing("especie", request.speciesId()));
         String name = request.name();
         if (breedRepository.existsBySpeciesIdAndName(species.getId(), name)) {
             throw duplicateName(name, species);
@@ -75,7 +76,7 @@ public class BreedService {
     @Transactional
     public void delete(Long id) {
         Breed breed = getBreed(id);
-        long pets = breedRepository.countPets(id);
+        long pets = petRepository.countByBreedId(id);
         if (pets > 0) {
             throw new ConflictException("No se puede borrar la raza '%s': tiene %s"
                     .formatted(breed.getName(), pets == 1 ? "1 mascota asociada" : pets + " mascotas asociadas"));

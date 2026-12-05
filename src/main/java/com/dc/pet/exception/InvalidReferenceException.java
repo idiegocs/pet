@@ -10,4 +10,9 @@ public class InvalidReferenceException extends RuntimeException {
     public InvalidReferenceException(String message) {
         super(message);
     }
+
+    /** La petición referencia una especie o raza que no existe ({@code resource} en femenino). */
+    public static InvalidReferenceException missing(String resource, Long id) {
+        return new InvalidReferenceException("No existe la %s con id %d".formatted(resource, id));
+    }
 }

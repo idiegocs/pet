@@ -33,6 +33,12 @@ public interface PetRepository extends JpaRepository<Pet, Long>, JpaSpecificatio
     /** ¿Hay otra mascota, distinta de {@code id}, con ese microchip? (para actualizar) */
     boolean existsByMicrochipAndIdNot(String microchip, Long id);
 
+    /** Número de mascotas de la especie. */
+    long countBySpeciesId(Long speciesId);
+
+    /** Número de mascotas con esta raza. */
+    long countByBreedId(Long breedId);
+
     /**
      * Filtros opcionales y combinables: los parámetros null no restringen.
      * {@code name} busca coincidencias parciales.
