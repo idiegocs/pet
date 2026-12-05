@@ -85,9 +85,12 @@ class BreedRepositoryTest {
     }
 
     @Test
-    void cuentaLasMascotasDeCadaRaza() {
-        assertThat(repository.countPets(findByName("Labrador Retriever").getId())).isEqualTo(1);
-        assertThat(repository.countPets(findByName("Persa").getId())).isZero();
+    void cuentaLasRazasDeCadaEspecie() {
+        Species huron = speciesRepository.saveAndFlush(new Species("Hurón"));
+
+        assertThat(repository.countBySpeciesId(PERRO)).isEqualTo(4);
+        assertThat(repository.countBySpeciesId(GATO)).isEqualTo(3);
+        assertThat(repository.countBySpeciesId(huron.getId())).isZero();
     }
 
     @Test

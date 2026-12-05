@@ -2,8 +2,6 @@ package com.dc.pet.repository;
 
 import com.dc.pet.entity.Species;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
 
 /**
  * Acceso a datos de especies.
@@ -19,12 +17,4 @@ public interface SpeciesRepository extends JpaRepository<Species, Long> {
 
     /** ¿Existe otra especie, distinta de {@code id}, con ese nombre? (para renombrar) */
     boolean existsByNameAndIdNot(String name, Long id);
-
-    /** Número de razas de la especie. */
-    @Query("SELECT COUNT(b) FROM Breed b WHERE b.species.id = :speciesId")
-    long countBreeds(@Param("speciesId") Long speciesId);
-
-    /** Número de mascotas de la especie. */
-    @Query("SELECT COUNT(p) FROM Pet p WHERE p.species.id = :speciesId")
-    long countPets(@Param("speciesId") Long speciesId);
 }

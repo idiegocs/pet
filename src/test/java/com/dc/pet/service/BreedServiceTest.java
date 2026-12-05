@@ -10,6 +10,7 @@ import com.dc.pet.exception.ConflictException;
 import com.dc.pet.exception.InvalidReferenceException;
 import com.dc.pet.exception.NotFoundException;
 import com.dc.pet.repository.BreedRepository;
+import com.dc.pet.repository.PetRepository;
 import com.dc.pet.repository.SpeciesRepository;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -45,6 +46,9 @@ class BreedServiceTest {
 
     @Mock
     SpeciesRepository speciesRepository;
+
+    @Mock
+    PetRepository petRepository;
 
     @InjectMocks
     BreedService service;
@@ -209,7 +213,7 @@ class BreedServiceTest {
         void borraSiNingunaMascotaLaUsa() {
             Breed persa = breed(6L, species(2L, "Gato"), "Persa");
             when(breedRepository.findById(6L)).thenReturn(Optional.of(persa));
-            when(breedRepository.countPets(6L)).thenReturn(0L);
+            when(petRepository.countByBreedId(6L)).thenReturn(0L);
 
             service.delete(6L);
 
@@ -219,7 +223,7 @@ class BreedServiceTest {
         @Test
         void conUnaMascotaLanzaConflictEnSingular() {
             when(breedRepository.findById(1L)).thenReturn(Optional.of(breed(1L, PERRO, "Labrador Retriever")));
-            when(breedRepository.countPets(1L)).thenReturn(1L);
+            when(petRepository.countByBreedId(1L)).thenReturn(1L);
 
             assertThatThrownBy(() -> service.delete(1L))
                     .isInstanceOf(ConflictException.class)
@@ -230,7 +234,7 @@ class BreedServiceTest {
         @Test
         void conVariasMascotasLanzaConflictEnPlural() {
             when(breedRepository.findById(1L)).thenReturn(Optional.of(breed(1L, PERRO, "Labrador Retriever")));
-            when(breedRepository.countPets(1L)).thenReturn(3L);
+            when(petRepository.countByBreedId(1L)).thenReturn(3L);
 
             assertThatThrownBy(() -> service.delete(1L))
                     .hasMessage("No se puede borrar la raza 'Labrador Retriever': tiene 3 mascotas asociadas");

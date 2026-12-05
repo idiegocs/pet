@@ -47,26 +47,6 @@ class SpeciesRepositoryTest {
     }
 
     @Test
-    void cuentaLasRazasYMascotasDeCadaEspecie() {
-        Species perro = findByName("Perro");
-        Species conejo = findByName("Conejo");
-        Species huron = repository.saveAndFlush(new Species("Hurón"));
-
-        assertThat(repository.countBreeds(perro.getId())).isEqualTo(4);
-        assertThat(repository.countPets(perro.getId())).isEqualTo(3);
-        assertThat(repository.countBreeds(conejo.getId())).isEqualTo(1);
-        assertThat(repository.countPets(conejo.getId())).isEqualTo(1);
-        assertThat(repository.countBreeds(huron.getId())).isZero();
-        assertThat(repository.countPets(huron.getId())).isZero();
-    }
-
-    private Species findByName(String name) {
-        return repository.findAll().stream()
-                .filter(s -> s.getName().equals(name))
-                .findFirst().orElseThrow();
-    }
-
-    @Test
     void alGuardarRellenaIdYFechaDeCreacionDesdeMySQL() {
         Species huron = repository.saveAndFlush(new Species("Hurón"));
 

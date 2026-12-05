@@ -7,8 +7,6 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 
@@ -36,9 +34,8 @@ public interface BreedRepository extends JpaRepository<Breed, Long>, JpaSpecific
     /** ¿Existe en la especie otra raza, distinta de {@code id}, con ese nombre? (para renombrar) */
     boolean existsBySpeciesIdAndNameAndIdNot(Long speciesId, String name, Long id);
 
-    /** Número de mascotas con esta raza. */
-    @Query("SELECT COUNT(p) FROM Pet p WHERE p.breed.id = :breedId")
-    long countPets(@Param("breedId") Long breedId);
+    /** Número de razas de la especie. */
+    long countBySpeciesId(Long speciesId);
 
     /** Filtro opcional por especie: sin {@code speciesId} no restringe nada. */
     static Specification<Breed> ofSpecies(Long speciesId) {

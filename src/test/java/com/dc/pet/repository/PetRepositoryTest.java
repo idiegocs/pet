@@ -49,6 +49,14 @@ class PetRepositoryTest {
                 .findFirst().orElseThrow();
     }
 
+    @Test
+    void cuentaLasMascotasDeCadaEspecieYRaza() {
+        assertThat(repository.countBySpeciesId(PERRO)).isEqualTo(3);
+        assertThat(repository.countBySpeciesId(GATO)).isEqualTo(1);
+        assertThat(repository.countByBreedId(breed("Labrador Retriever").getId())).isEqualTo(1);
+        assertThat(repository.countByBreedId(breed("Persa").getId())).isZero();
+    }
+
     private Breed breed(String name) {
         return breedRepository.findAll().stream()
                 .filter(b -> b.getName().equals(name))
