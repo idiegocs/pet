@@ -5,6 +5,8 @@ import com.dc.pet.dto.MessageRequest;
 import com.dc.pet.messaging.MessagePublishException;
 import com.dc.pet.service.MessageService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -67,8 +69,9 @@ class MessageControllerTest {
         assertThat(request.getValue().detail().get("etiquetas").get(0).asString()).isEqualTo("pequeño");
     }
 
+    /** Que el id lo genera la aplicación lo comprueba MessageApiTest; aquí, que no es un error. */
     @Test
-    void unIdEnviadoPorElClienteSeIgnora() throws Exception {
+    void unIdEnviadoPorElClienteNoDa400() throws Exception {
         when(service.send(any())).thenReturn(new MessageAcceptedResponse(ID));
 
         postMessage("{\"id\": \"mio\", \"description\": \"hola\", \"detail\": {\"a\": 1}}")
@@ -87,16 +90,15 @@ class MessageControllerTest {
         verifyNoInteractions(service);
     }
 
-    @Test
-    void detalleQueNoEsUnObjetoDa400ConElCampo() throws Exception {
-        for (String detail : new String[]{"[\"a\", \"b\"]", "\"hola\"", "{}", "null"}) {
-            postMessage("{\"description\": \"hola\", \"detail\": " + detail + "}")
-                    .andExpect(status().isBadRequest())
-                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                    .andExpect(jsonPath("$.errors", hasSize(1)))
-                    .andExpect(jsonPath("$.errors[0].field").value("detail"))
-                    .andExpect(jsonPath("$.errors[0].message").value("debe ser un objeto JSON con al menos una propiedad"));
-        }
+    @ParameterizedTest
+    @ValueSource(strings = {"[\"a\", \"b\"]", "\"hola\"", "{}", "null"})
+    void detalleQueNoEsUnObjetoDa400ConElCampo(String detail) throws Exception {
+        postMessage("{\"description\": \"hola\", \"detail\": " + detail + "}")
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errors", hasSize(1)))
+                .andExpect(jsonPath("$.errors[0].field").value("detail"))
+                .andExpect(jsonPath("$.errors[0].message").value("debe ser un objeto JSON con al menos una propiedad"));
 
         verifyNoInteractions(service);
     }

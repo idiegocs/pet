@@ -7,6 +7,7 @@ import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.testcontainers.rabbitmq.RabbitMQContainer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -16,6 +17,9 @@ class PetApplicationTests {
 
 	@Autowired
 	private ConnectionFactory rabbitConnectionFactory;
+
+	@Autowired
+	private RabbitMQContainer rabbitMqContainer;
 
 	@Test
 	void contextLoads() {
@@ -28,9 +32,13 @@ class PetApplicationTests {
 				.getConnectionTimeout()).isEqualTo(5_000);
 	}
 
-	/** La conexión apunta al RabbitMQ de Testcontainers, no al de localhost:5672. */
+	/**
+	 * La conexión apunta al RabbitMQ de Testcontainers, no al de desarrollo en
+	 * localhost:5672: si no, los tests vaciarían su cola y tocarían su binding.
+	 */
 	@Test
 	void conectaConElRabbitMqDeLosTests() {
+		assertThat(rabbitConnectionFactory.getPort()).isEqualTo(rabbitMqContainer.getAmqpPort());
 		try (Connection connection = rabbitConnectionFactory.createConnection()) {
 			assertThat(connection.isOpen()).isTrue();
 		}

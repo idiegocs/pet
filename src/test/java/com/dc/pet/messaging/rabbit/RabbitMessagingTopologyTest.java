@@ -12,8 +12,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 
 /**
@@ -41,10 +43,14 @@ class RabbitMessagingTopologyTest {
 
     @Test
     void elBrokerTieneElExchangeDirectYLaColaDurable() {
+        // Primero, que existen: la declaración pasiva falla si no, y no crea nada
         assertThat(rabbitAdmin.getQueueInfo(QUEUE)).isNotNull();
+        assertThatNoException().isThrownBy(() -> rabbitTemplate.execute(channel ->
+                channel.exchangeDeclarePassive(EXCHANGE)));
 
-        // Redeclarar con otra definición falla con 406 PRECONDITION_FAILED:
-        // si esto no falla, el exchange es direct y durable, y la cola durable.
+        // Después, su definición: redeclarar con otra distinta falla con 406
+        // PRECONDITION_FAILED, así que si esto no falla, el exchange es direct
+        // y durable, y la cola durable.
         assertThatNoException().isThrownBy(() -> rabbitTemplate.execute(channel -> {
             channel.exchangeDeclare(EXCHANGE, "direct", true);
             return channel.queueDeclare(QUEUE, true, false, false, null);
@@ -76,11 +82,7 @@ class RabbitMessagingTopologyTest {
 
     /** El recuento de la cola se actualiza de forma asíncrona tras publicar. */
     private void awaitMessageCount(int expected) {
-        long deadline = System.currentTimeMillis() + 5_000;
-        while (rabbitAdmin.getQueueInfo(QUEUE).getMessageCount() != expected
-                && System.currentTimeMillis() < deadline) {
-            Thread.onSpinWait();
-        }
-        assertThat(rabbitAdmin.getQueueInfo(QUEUE).getMessageCount()).isEqualTo(expected);
+        await().atMost(Duration.ofSeconds(5))
+                .untilAsserted(() -> assertThat(rabbitAdmin.getQueueInfo(QUEUE).getMessageCount()).isEqualTo(expected));
     }
 }
