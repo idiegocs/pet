@@ -25,26 +25,32 @@ El motivo y el alcance están en `proposal.md`, y el comportamiento exigido en `
 
 ```
 com.dc.pet.messaging
-├── MessagePublisher           interfaz: String publish(JsonNode payload)  → messageId
+├── OutboundMessage            record (String id, String description, JsonNode detail)
+├── MessagePublisher           interfaz: void publish(OutboundMessage message)
 ├── MessagePublishException    RuntimeException neutra (causa interna encadenada)
 ├── MessagingProperties        record @ConfigurationProperties("pet.messaging")
 └── rabbit
-    ├── RabbitMessagingConfig  beans DirectExchange, Queue, Binding y la plantilla
+    ├── RabbitMessagingConfig  beans DirectExchange, Queue y Binding
+    ├── RabbitConnectionCheck  comprueba la conexión al arrancar (INFO / ERROR)
     └── RabbitMessagePublisher implementa MessagePublisher con RabbitTemplate
 ```
 
-Solo `messaging.rabbit` importa `org.springframework.amqp`. `MessagePublisher` usa `JsonNode` de Jackson, que ya usa la aplicación, como tipo neutro de "objeto JSON".
+Solo `messaging.rabbit` importa `org.springframework.amqp`. `OutboundMessage` es el mensaje tal como se publica (`{id, description, detail}`); usa `JsonNode` de Jackson, que ya usa la aplicación, como tipo neutro para el `detail` libre. El `id` lo pone quien construye el mensaje (el servicio), no el adaptador, para que el servicio pueda devolverlo sin depender de lo que haga el broker.
 
 - *Alternativa*: usar `RabbitTemplate` desde el servicio. Se descarta porque acopla el servicio al broker y obliga a mockear una API grande en los tests.
 - *Alternativa*: `ApplicationEventPublisher` de Spring y un listener que publique en Rabbit. Se descarta porque oculta el fallo del broker y la respuesta tiene que devolver 503 de forma síncrona.
 
 ### 2. Flujo REST: `MessageController → MessageService → MessagePublisher`
 
-- `MessageController` (`POST /api/v1/messages`) recibe `@RequestBody JsonNode`. Si el cuerpo no es un objeto o está vacío, el servicio lanza una excepción que se traduce a 400 con `errors[]` = `[{field: "body", message: "debe ser un objeto JSON con al menos una propiedad"}]`, para cumplir el requisito "Detalle de errores de validación" de `api-conventions`.
-- `MessageService`, en `service/` como los demás, valida el cuerpo, llama al puerto y devuelve `MessageAcceptedResponse(String messageId)` (record en `dto/`). No es `@Transactional`: no toca la base de datos, y una transacción no puede incluir la publicación.
+- `MessageController` (`POST /api/v1/messages`) recibe `@Valid @RequestBody MessageRequest`.
+- `MessageRequest(String description, JsonNode detail)`, record en `dto/` como los demás:
+  - `description`: `@NotBlank @Size(max = 255)`, recortada con `Text.strip` en el constructor;
+  - `detail`: `@NotNull` y `@JsonObjectNotEmpty`, una anotación propia de `dto/` cuyo validador acepta solo un objeto JSON con al menos una propiedad. Con una anotación de campo, el error sale en `errors[]` como `detail`; con `@AssertTrue`, como en `BreedRequest`, saldría como `detailValid`;
+  - un `id` enviado por el cliente se ignora: el record no tiene ese campo, y Jackson descarta las propiedades desconocidas.
+- `MessageService`, en `service/` como los demás, genera el `id` (`UUID.randomUUID()`), construye el `OutboundMessage`, llama al puerto y devuelve `MessageAcceptedResponse(String id)` (record en `dto/`). No es `@Transactional`: no toca la base de datos, y una transacción no puede incluir la publicación.
 - La respuesta es `202` sin `Location`, porque no existe un recurso consultable para el mensaje.
 
-La validación de "objeto no vacío" se hace en el servicio y no con Bean Validation, porque el cuerpo no es un record. Para el 400 se crea `InvalidMessageException` en `exception/` en lugar de reutilizar `InvalidReferenceException`, que significa "referencia a otro recurso inexistente" y confundiría.
+Toda la validación es de Bean Validation, así que el 400 con `errors[]` lo genera el `ApiExceptionHandler` actual sin cambios y no hace falta una excepción propia de validación.
 
 ### 3. Topología declarada por la aplicación
 
@@ -82,8 +88,8 @@ spring:
 ```
 
 `RabbitMessagePublisher.publish`:
-1. Genera `messageId = UUID.randomUUID()` y construye el `Message` con los bytes UTF-8 del JSON, `contentType=application/json`, `contentEncoding=UTF-8`, `messageId`, `timestamp` y `deliveryMode=PERSISTENT`. Así el cuerpo se publica tal cual, sin pasar por un `MessageConverter`.
-2. Envía con `CorrelationData(messageId)` y espera `correlation.getFuture().get(confirmTimeout)`.
+1. Serializa el `OutboundMessage` a JSON con el `JsonMapper` de la aplicación y construye el `Message` con esos bytes UTF-8, `contentType=application/json`, `contentEncoding=UTF-8`, `messageId` = `id` del mensaje, `timestamp` y `deliveryMode=PERSISTENT`. No usa un `MessageConverter`, para controlar exactamente el cuerpo y las propiedades.
+2. Envía con `CorrelationData(id)` y espera `correlation.getFuture().get(confirmTimeout)`.
 3. Lanza `MessagePublishException` en cualquiera de estos casos:
    - `AmqpException` al enviar (broker caído, credenciales);
    - `nack`;
@@ -114,9 +120,10 @@ No se añade RabbitMQ a `compose.yaml`: la aplicación se conecta al contenedor 
 | Capa | Clase | Qué cubre |
 |---|---|---|
 | messaging | `RabbitMessagingConfigTest` | Unitario con `ConnectionFactory`/`Connection`/`Channel` mockeados y un `RabbitAdmin` real: declara exchange, cola y binding con los nombres configurados, sin broker |
-| messaging | `RabbitMessagePublisherTest` | Unitario con `RabbitTemplate` mockeado: propiedades del `Message`, ack → id, nack, return, timeout y `AmqpException` → `MessagePublishException` |
-| service | `MessageServiceTest` | Mockito con `MessagePublisher` mockeado: delega y devuelve el id; array, texto, `null` y `{}` → `InvalidMessageException` sin publicar |
-| controller | `MessageControllerTest` | `@WebMvcTest` + `@MockitoBean MessageService`: 202 y su cuerpo, 400 (incluido JSON mal formado), 503 |
+| messaging | `RabbitMessagePublisherTest` | Unitario con `RabbitTemplate` mockeado: cuerpo JSON `{id, description, detail}` y propiedades del `Message`, ack, nack, return, timeout y `AmqpException` → `MessagePublishException` |
+| dto | `MessageRequestValidationTest` | Unitario con un `Validator`: `description` obligatoria, recortada y de 255 como máximo; `detail` obligatorio y objeto con contenido (array, texto, número y `{}` → error en `detail`) |
+| service | `MessageServiceTest` | Mockito con `MessagePublisher` mockeado: genera un `id` UUID distinto en cada envío, publica `{id, description, detail}` y devuelve ese `id`; `MessagePublishException` se propaga |
+| controller | `MessageControllerTest` | `@WebMvcTest` + `@MockitoBean MessageService`: 202 y su cuerpo, 400 con `errors[]` (`description`, `detail`, JSON mal formado), 503 |
 | api | `MessageApiTest` | `@SpringBootTest` + RabbitMQ real (Testcontainers): recorre los escenarios de la spec leyendo la cola con `RabbitTemplate.receive`; no enrutable (borrando el binding con `RabbitAdmin`) → 503; topología declarada |
 
 - `TestcontainersConfiguration` añade un `RabbitMQContainer("rabbitmq:4-management")` con `@ServiceConnection`. El paquete de la clase en Testcontainers 2.x (previsiblemente `org.testcontainers.rabbitmq`) se comprueba al añadir la dependencia `testcontainers-rabbitmq`.
