@@ -39,7 +39,12 @@ Reglas de este plan:
 
 ## 4. Integración, documentación y versión
 
-- [ ] 4.1 Con la aplicación arrancada, comprobar a mano los escenarios que no automatiza ningún test: parar el contenedor (`docker stop rabbitmq`) y verificar que `POST /api/v1/messages` responde 503 Problem Details, que `GET /api/v1/species` sigue respondiendo 200 y que `/actuator/health` muestra `rabbit` en `DOWN`; arrancarlo de nuevo (`docker start rabbitmq`) y comprobar que el siguiente envío responde 202 sin reiniciar la aplicación; arrancar la aplicación con RabbitMQ parado y verificar que arranca
+- [x] 4.1 Con la aplicación arrancada, comprobar a mano los escenarios que no automatiza ningún test. No usar `docker stop` sobre el contenedor `rabbitmq`: está creado con `--rm` y pararlo lo borra. Para simular la caída se usa `docker pause`/`docker unpause` (o, para arrancar sin broker, `--spring.rabbitmq.port=5999`).
+
+  Verificar:
+  - arrancar sin broker: la aplicación arranca y el log muestra el `ERROR` de `RabbitConnectionCheck`;
+  - con el broker caído o en pausa: `POST /api/v1/messages` responde 503 Problem Details (en pausa, tras el `confirm-timeout` de 5 s), `GET /api/v1/species` responde 200 y `/actuator/health` muestra `rabbit` en `DOWN`;
+  - al reanudar el broker, el siguiente envío responde 202 sin reiniciar la aplicación.
 - [ ] 4.2 Actualizar `CLAUDE.md`, sin perder lo que ya dice:
   - la aplicación usa el contenedor `rabbitmq` existente (no está en compose): cómo arrancarlo, consola en `:15672`, credenciales por defecto `guest`/`guest` y variables `RABBITMQ_USERNAME`/`RABBITMQ_PASSWORD`;
   - paquete `messaging` con su puerto y su adaptador, y la regla de que solo `messaging.rabbit` importa Spring AMQP;
