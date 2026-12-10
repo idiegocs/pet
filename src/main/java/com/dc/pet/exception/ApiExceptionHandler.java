@@ -1,5 +1,6 @@
 package com.dc.pet.exception;
 
+import com.dc.pet.messaging.MessagePublishException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpHeaders;
@@ -47,6 +48,17 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ConflictException.class)
     ProblemDetail handleConflict(ConflictException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    /**
+     * El broker de mensajería no está disponible o no ha confirmado el mensaje.
+     * La causa va al log; al cliente solo se le dice que reintente, sin detalles del broker.
+     */
+    @ExceptionHandler(MessagePublishException.class)
+    ProblemDetail handleMessagePublish(MessagePublishException ex) {
+        logger.warn("No se ha podido publicar un mensaje: " + ex.getMessage(), ex);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                "No se ha podido enviar el mensaje; inténtelo más tarde");
     }
 
     /** Red de seguridad: una restricción de MySQL que el servicio no anticipó (p. ej. una carrera). */
