@@ -3,6 +3,8 @@
 API REST de gestión de mascotas (`com.dc.pet`) organizada en capas con dependencias en un solo sentido:
 `controller → service → repository → entity`.
 
+El envío de mensajes sigue `controller → service → messaging`: el servicio publica a través del puerto `MessagePublisher`, y solo su adaptador (`messaging.rabbit`) conoce RabbitMQ.
+
 ## Capas y dependencias
 
 ```mermaid
@@ -13,12 +15,14 @@ flowchart TB
         SC[SpeciesController]
         BC[BreedController]
         PC[PetController]
+        MC[MessageController]
     end
 
     subgraph service["service — @Transactional"]
         SS[SpeciesService]
         BS[BreedService]
         PS[PetService]
+        MS["MessageService (sin transacción)"]
     end
 
     subgraph repository["repository — Spring Data JPA"]
@@ -35,12 +39,21 @@ flowchart TB
     end
 
     subgraph dto["dto"]
-        REQ["*Request + OnCreate"]
-        RES["*Response + NamedRef"]
+        REQ["*Request + OnCreate · MessageRequest + @JsonObjectNotEmpty"]
+        RES["*Response + NamedRef · MessageAcceptedResponse"]
+    end
+
+    subgraph messaging["messaging — independiente del dominio"]
+        MP["MessagePublisher (puerto) · OutboundMessage · MessagePublishException"]
+        subgraph rabbit["messaging.rabbit — único paquete con Spring AMQP"]
+            RMP["RabbitMessagePublisher (confirms + returns)"]
+            RMC["RabbitMessagingConfig (exchange, cola, binding)"]
+            RCC[RabbitConnectionCheck]
+        end
     end
 
     subgraph exception["exception"]
-        EX["NotFound 404 · InvalidReference 400 · Conflict 409"]
+        EX["NotFound 404 · InvalidReference 400 · Conflict 409 · MessagePublish 503"]
         AEH["ApiExceptionHandler → Problem Details"]
     end
 
@@ -49,8 +62,13 @@ flowchart TB
     end
 
     db[("MySQL 8.4<br/>db/init/")]
+    mq[("RabbitMQ<br/>notify.exchange → notify.messages")]
 
-    client --> SC & BC & PC
+    client --> SC & BC & PC & MC
+    MC --> MS
+    MS --> MP
+    RMP -. implementa .-> MP
+    RMP & RMC & RCC --> mq
     SC --> SS
     BC --> BS
     PC --> PS
@@ -64,6 +82,7 @@ flowchart TB
     service -. usa .-> dto
     dto -. from / enums .-> entity
     service -. lanza .-> EX
+    MP -. lanza .-> EX
     EX -. capturada por .-> AEH
     AEH -. responde .-> client
 ```
@@ -72,7 +91,8 @@ flowchart TB
 - **service**: reglas de negocio (existencia, unicidad, dependientes, raza de la especie). Único sitio con `@Transactional` (`readOnly` a nivel de clase).
 - **repository**: `Specification` estáticas en la propia interfaz (`BreedRepository.ofSpecies`, `PetRepository.matching`) y `@EntityGraph` para evitar N+1.
 - **dto**: depende de `entity` de forma intencionada (`*Response.from(entidad)` y enums `Sex`/`BreedSize`).
-- **exception**: `ApiExceptionHandler` convierte todo error en Problem Details (RFC 9457).
+- **exception**: `ApiExceptionHandler` convierte todo error en Problem Details (RFC 9457). `MessagePublishException` (de `messaging`) sale como 503 sin detalles del broker.
+- **messaging**: `MessagePublisher` y `OutboundMessage` no dependen de RabbitMQ ni del dominio. `messaging.rabbit` implementa el puerto, declara la topología y comprueba la conexión al arrancar.
 
 ## Modelo de datos
 
@@ -131,7 +151,9 @@ Revisión de imports y anotaciones en `src/main/java`:
 | Cada repositorio solo consulta su propia tabla (los conteos de razas y mascotas están en `BreedRepository` y `PetRepository`) | ✅ |
 | Reglas que dependen de datos en servicios (`existsBy…`, `countBySpeciesId`, `countByBreedId`) | ✅ |
 | Repositorios con `Specification` estáticas y `@EntityGraph` | ✅ |
-| `entity/` y `exception/` sin dependencias internas | ✅ |
-| Un test por capa y recurso (Repository, RequestValidation, Service, Controller, Api) | ✅ |
+| `entity/` sin dependencias internas; `exception/` solo conoce `MessagePublishException` de `messaging` | ✅ |
+| Solo `messaging.rabbit` importa Spring AMQP; `MessageService` depende del puerto `MessagePublisher` | ✅ |
+| Tests unitarios de RabbitMQ con la conexión mockeada; integración con Testcontainers | ✅ |
+| Un test por capa y recurso (Repository, RequestValidation, Service, Controller, Api; mensajes sin Repository) | ✅ |
 
 No hay violaciones. La única dependencia que no sigue el sentido estricto de las capas es `dto → entity`, y es intencionada.

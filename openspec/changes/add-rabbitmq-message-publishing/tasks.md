@@ -45,7 +45,7 @@ Reglas de este plan:
   - arrancar sin broker: la aplicación arranca y el log muestra el `ERROR` de `RabbitConnectionCheck`;
   - con el broker caído o en pausa: `POST /api/v1/messages` responde 503 Problem Details (en pausa, tras el `confirm-timeout` de 5 s), `GET /api/v1/species` responde 200 y `/actuator/health` muestra `rabbit` en `DOWN`;
   - al reanudar el broker, el siguiente envío responde 202 sin reiniciar la aplicación.
-- [ ] 4.2 Actualizar `CLAUDE.md`, sin perder lo que ya dice:
+- [x] 4.2 Actualizar `CLAUDE.md`, sin perder lo que ya dice:
   - la aplicación usa el contenedor `rabbitmq` existente (no está en compose): cómo arrancarlo, consola en `:15672`, credenciales por defecto `guest`/`guest` y variables `RABBITMQ_USERNAME`/`RABBITMQ_PASSWORD`;
   - paquete `messaging` con su puerto y su adaptador, y la regla de que solo `messaging.rabbit` importa Spring AMQP;
   - propiedades `pet.messaging.*`;
