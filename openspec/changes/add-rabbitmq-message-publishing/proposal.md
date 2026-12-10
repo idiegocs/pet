@@ -37,7 +37,7 @@ Decisiones de alcance:
 
 ## Impact
 
-- **Dependencias nuevas**: `spring-boot-starter-amqp`; en tests, el módulo RabbitMQ de Testcontainers.
+- **Dependencias nuevas**: `spring-boot-starter-rabbitmq` (en Spring Boot 4, `spring-boot-starter-amqp` es el cliente genérico de AMQP 1.0); en tests, `spring-boot-starter-rabbitmq-test` y el módulo RabbitMQ de Testcontainers.
 - **Infraestructura**: `compose.yaml` no cambia; se usa el contenedor `rabbitmq` existente (AMQP en 5672, consola de gestión en 15672). Para publicar mensajes hace falta RabbitMQ levantado. La aplicación arranca sin él, pero `/actuator/health` lo refleja.
 - **Configuración**: `application.yaml` gana la conexión a RabbitMQ y las propiedades `pet.messaging.*` (exchange, cola, routing key, tiempo máximo de confirmación).
 - **Código**: nuevo paquete `com.dc.pet.messaging`, más `MessageController`, `MessageService`, un DTO de respuesta y una excepción traducida a 503 en `ApiExceptionHandler`.

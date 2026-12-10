@@ -4,12 +4,14 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.testcontainers.mysql.MySQLContainer;
+import org.testcontainers.rabbitmq.RabbitMQContainer;
 import org.testcontainers.utility.MountableFile;
 
 /**
- * MySQL 8.4 desechable para los tests, inicializado con los mismos scripts que
- * el contenedor de desarrollo (db/init). Spring Boot configura el DataSource
- * a partir del contenedor gracias a @ServiceConnection.
+ * Contenedores desechables para los tests de integración: MySQL 8.4,
+ * inicializado con los mismos scripts que el contenedor de desarrollo
+ * (db/init), y RabbitMQ. Spring Boot configura el DataSource y la conexión
+ * a RabbitMQ a partir de ellos gracias a @ServiceConnection.
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
@@ -26,5 +28,12 @@ public class TestcontainersConfiguration {
                 .withEnv("TZ", "Europe/Madrid")
                 .withCopyFileToContainer(MountableFile.forHostPath("db/init/01-schema.sql"), INIT_DIR + "01-schema.sql")
                 .withCopyFileToContainer(MountableFile.forHostPath("db/init/02-data.sql"), INIT_DIR + "02-data.sql");
+    }
+
+    /** RabbitMQ desechable, misma imagen que el contenedor de desarrollo. */
+    @Bean
+    @ServiceConnection
+    RabbitMQContainer rabbitMqContainer() {
+        return new RabbitMQContainer("rabbitmq:4-management");
     }
 }

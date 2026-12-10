@@ -74,11 +74,15 @@ Si el mensaje no puede publicarse porque RabbitMQ no está disponible, lo rechaz
 - **THEN** el cliente recibe 503 en formato Problem Details
 
 ### Requirement: Arranque sin RabbitMQ
-La aplicación SHALL arrancar y atender el resto de la API aunque RabbitMQ no esté disponible. En ese caso `/actuator/health` MUST indicar que el componente de RabbitMQ está caído.
+La aplicación SHALL arrancar y atender el resto de la API aunque RabbitMQ no esté disponible. En ese caso MUST registrar en el log, al terminar de arrancar, un error que indique el broker al que no ha podido conectar, y `/actuator/health` MUST indicar que el componente de RabbitMQ está caído.
 
 #### Scenario: Arranque con el broker parado
 - **WHEN** la aplicación arranca con MySQL disponible y RabbitMQ parado
-- **THEN** `GET /api/v1/species` responde 200 y `/actuator/health` informa del componente `rabbit` con estado `DOWN`
+- **THEN** el log muestra un error "No se puede conectar con RabbitMQ en <host>:<puerto>", `GET /api/v1/species` responde 200 y `/actuator/health` informa del componente `rabbit` con estado `DOWN`
+
+#### Scenario: Arranque con el broker disponible
+- **WHEN** la aplicación arranca con RabbitMQ disponible
+- **THEN** el log muestra "Conectado con RabbitMQ en <host>:<puerto>" y `/actuator/health` informa del componente `rabbit` con estado `UP`
 
 ### Requirement: Publicación independiente del dominio
 La publicación de mensajes SHALL estar disponible para el resto de la aplicación a través de un componente que no dependa de especies, razas ni mascotas, ni exponga tipos propios de RabbitMQ. Cambiar el broker o la topología MUST NOT obligar a cambiar el endpoint REST ni a quienes publican.

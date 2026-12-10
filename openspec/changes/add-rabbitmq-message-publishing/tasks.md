@@ -9,7 +9,14 @@ Reglas de este plan:
 ## 1. Infraestructura de RabbitMQ
 
 - [x] 1.1 Usar el contenedor `rabbitmq` existente (`rabbitmq:4-management`, puertos 5672 y 15672), sin cambiar `compose.yaml`. Sin código ni commit. Verificar a mano que el contenedor está en marcha y que la API de gestión responde con `guest`/`guest` (`curl -u guest:guest http://localhost:15672/api/whoami` → 200)
-- [ ] 1.2 Añadir al `pom.xml` `spring-boot-starter-amqp` y, en test, `testcontainers-rabbitmq` (más el starter de test de AMQP si Spring Boot 4.2 lo separa); configurar en `application.yaml` `spring.rabbitmq` (host, puerto, credenciales `${RABBITMQ_USERNAME:guest}`/`${RABBITMQ_PASSWORD:guest}`, `publisher-confirm-type: correlated`, `publisher-returns: true`, `template.mandatory: true`) y añadir a `TestcontainersConfiguration` un `RabbitMQContainer("rabbitmq:4-management")` con `@ServiceConnection`, comprobando el paquete de la clase en Testcontainers 2.x. Verificar: `./mvnw verify` pasa con todos los tests existentes, y a mano la aplicación arranca con el contenedor `rabbitmq` y `/actuator/health` muestra el componente `rabbit` en `UP`
+- [x] 1.2 Añadir al `pom.xml` `spring-boot-starter-rabbitmq` (no `spring-boot-starter-amqp`, que en Spring Boot 4 es AMQP 1.0 sin `RabbitTemplate`) y, en test, `spring-boot-starter-rabbitmq-test` y `testcontainers-rabbitmq`; configurar en `application.yaml` `spring.rabbitmq` (host, puerto, credenciales `${RABBITMQ_USERNAME:guest}`/`${RABBITMQ_PASSWORD:guest}`, `publisher-confirm-type: correlated`, `publisher-returns: true`, `template.mandatory: true`) y añadir a `TestcontainersConfiguration` un `RabbitMQContainer("rabbitmq:4-management")` con `@ServiceConnection`, comprobando el paquete de la clase en Testcontainers 2.x. Mostrar el estado de los componentes en `/actuator/health` (`management.endpoint.health.show-components: always`) y crear `messaging.rabbit.RabbitConnectionCheck`: al terminar de arrancar intenta conectar; si lo consigue escribe un `INFO` y, si no, un `ERROR` con el broker y la causa, sin impedir el arranque.
+
+  Verificar:
+  - `RabbitConnectionCheckTest` unitario con `ConnectionFactory` mockeado: conexión correcta → `INFO` y cierra la conexión; `AmqpConnectException` → `ERROR` sin lanzar excepción;
+  - `PetApplicationTests` abre una conexión contra el RabbitMQ de Testcontainers;
+  - `./mvnw verify` pasa con todos los tests;
+  - a mano, con el contenedor `rabbitmq`, el log muestra "Conectado con RabbitMQ" y `/actuator/health` muestra `rabbit` en `UP`;
+  - a mano, sin broker (`--spring.rabbitmq.port=5999`), la aplicación arranca, el log muestra el `ERROR`, `GET /api/v1/species` responde 200 y `rabbit` está en `DOWN`.
 
 ## 2. Componente de publicación (`messaging`)
 

@@ -42,6 +42,10 @@ management:
     web:
       exposure:
         include: health,info
+  endpoint:
+    health:
+      # Estado de cada componente (db, rabbit...), sin sus detalles internos
+      show-components: always
   info:
     java:
       enabled: true
