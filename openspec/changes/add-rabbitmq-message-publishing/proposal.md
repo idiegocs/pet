@@ -16,7 +16,7 @@ Hoy la aplicación solo se comunica por su API REST síncrona y no tiene forma d
   - responde `202 Accepted` con el identificador del mensaje;
   - responde `400` si el cuerpo no es un objeto JSON;
   - responde `503` (Problem Details) si RabbitMQ no está disponible o no confirma el mensaje.
-- RabbitMQ en Docker (`compose.yaml`, contenedor `pet-rabbitmq`, con consola de gestión) y en los tests de integración (Testcontainers).
+- En desarrollo se usa el RabbitMQ que ya corre en Docker en la máquina (contenedor `rabbitmq`, imagen `rabbitmq:4-management`, puertos 5672 y 15672), sin añadirlo a `compose.yaml`. Los tests de integración levantan su propio RabbitMQ con Testcontainers.
 
 Decisiones de alcance:
 - Solo publicación. La aplicación no consume la cola; los mensajes se ven en la consola de gestión de RabbitMQ o los lee otro servicio.
@@ -38,7 +38,7 @@ Decisiones de alcance:
 ## Impact
 
 - **Dependencias nuevas**: `spring-boot-starter-amqp`; en tests, el módulo RabbitMQ de Testcontainers.
-- **Infraestructura**: nuevo servicio `rabbitmq` en `compose.yaml`, con AMQP en 5672 y consola de gestión en 15672. Para publicar mensajes hace falta RabbitMQ levantado. La aplicación arranca sin él, pero `/actuator/health` lo refleja.
+- **Infraestructura**: `compose.yaml` no cambia; se usa el contenedor `rabbitmq` existente (AMQP en 5672, consola de gestión en 15672). Para publicar mensajes hace falta RabbitMQ levantado. La aplicación arranca sin él, pero `/actuator/health` lo refleja.
 - **Configuración**: `application.yaml` gana la conexión a RabbitMQ y las propiedades `pet.messaging.*` (exchange, cola, routing key, tiempo máximo de confirmación).
 - **Código**: nuevo paquete `com.dc.pet.messaging`, más `MessageController`, `MessageService`, un DTO de respuesta y una excepción traducida a 503 en `ApiExceptionHandler`.
 - **Tests**: `TestcontainersConfiguration` levanta también RabbitMQ, así que los tests de integración tardan algo más en arrancar.

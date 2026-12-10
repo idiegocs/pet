@@ -2,7 +2,7 @@
 
 ## Context
 
-La aplicación está organizada en capas (`controller → service → repository → entity`, ver `docs/arquitectura.md`) y solo tiene una dependencia externa, MySQL. Toda su infraestructura local está en `compose.yaml`, y los tests de integración usan Testcontainers con `@ServiceConnection` (`TestcontainersConfiguration`). Los errores salen como Problem Details desde `ApiExceptionHandler`, y JaCoCo exige un 80 % de líneas en `service`, `controller` y `exception`.
+La aplicación está organizada en capas (`controller → service → repository → entity`, ver `docs/arquitectura.md`) y solo tiene una dependencia externa, MySQL. MySQL está en `compose.yaml`; RabbitMQ ya corre en la máquina como contenedor independiente (`rabbitmq`, imagen `rabbitmq:4-management`, puertos 5672 y 15672, usuario `guest` permitido desde fuera porque `loopback_users` está vacío, `max_message_size` de 16 MiB), y los tests de integración usan Testcontainers con `@ServiceConnection` (`TestcontainersConfiguration`). Los errores salen como Problem Details desde `ApiExceptionHandler`, y JaCoCo exige un 80 % de líneas en `service`, `controller` y `exception`.
 
 El motivo y el alcance están en `proposal.md`, y el comportamiento exigido en `specs/message-publishing/spec.md` y `specs/api-conventions/spec.md`.
 
@@ -61,7 +61,7 @@ pet:
     confirm-timeout: 5s
 ```
 
-- *Alternativa*: crear la topología con un fichero `definitions.json` en el contenedor de RabbitMQ. Se descarta porque los tests y los entornos sin compose no la tendrían; declarar es idempotente.
+- *Alternativa*: crear la topología con un fichero `definitions.json` en el contenedor de RabbitMQ. Se descarta porque el contenedor de RabbitMQ no es del proyecto y los tests no la tendrían; declarar es idempotente.
 - *Alternativa*: exchange `topic` o `fanout`. Se descarta porque el usuario eligió `direct` con una clave fija.
 
 ### 4. Confirmación síncrona con publisher confirms y returns
@@ -101,23 +101,13 @@ Riesgo de duplicado: si la confirmación llega tarde, el cliente recibe 503 aunq
 
 `CachingConnectionFactory` conecta de forma perezosa, en el primer envío, así que la aplicación arranca sin el broker. El `RabbitHealthIndicator` autoconfigurado añade el componente `rabbit` a `/actuator/health`; con el broker caído, el estado global pasa a `DOWN`. Se acepta porque refleja la realidad, y no hay orquestador que reinicie la aplicación por ello. El arranque no necesita cambios.
 
-### 6. Infraestructura local
+### 6. Infraestructura local: el RabbitMQ existente
 
-Nuevo servicio en `compose.yaml`:
+No se añade RabbitMQ a `compose.yaml`: la aplicación se conecta al contenedor `rabbitmq` que ya existe en la máquina (decisión del usuario, para no tener dos brokers peleando por los puertos 5672 y 15672).
 
-```yaml
-rabbitmq:
-  image: rabbitmq:4-management
-  container_name: pet-rabbitmq
-  environment:
-    RABBITMQ_DEFAULT_USER: pet
-    RABBITMQ_DEFAULT_PASS: pet
-  ports: ["5672:5672", "15672:15672"]
-  volumes: [pet-rabbitmq-data:/var/lib/rabbitmq]
-  healthcheck: rabbitmq-diagnostics -q ping
-```
-
-Así `docker compose up -d --wait` levanta MySQL y RabbitMQ. La consola de gestión queda en `http://localhost:15672` (`pet`/`pet`) para ver la cola y sus mensajes.
+- Conexión en `application.yaml`: `localhost:5672`, vhost `/`, credenciales `${RABBITMQ_USERNAME:guest}` y `${RABBITMQ_PASSWORD:guest}`. No se guardan credenciales personales en el repositorio; quien use otro usuario lo pasa por variables de entorno.
+- La consola de gestión del contenedor (`http://localhost:15672`) sirve para ver la cola `notify.messages` y sus mensajes.
+- *Alternativa*: un servicio `pet-rabbitmq` en `compose.yaml`. Se descarta porque chocaría en los puertos con el contenedor existente.
 
 ### 7. Tests
 
@@ -131,7 +121,7 @@ Así `docker compose up -d --wait` levanta MySQL y RabbitMQ. La consola de gesti
 
 - `TestcontainersConfiguration` añade un `RabbitMQContainer("rabbitmq:4-management")` con `@ServiceConnection`. El paquete de la clase en Testcontainers 2.x (previsiblemente `org.testcontainers.rabbitmq`) se comprueba al añadir la dependencia `testcontainers-rabbitmq`.
 - Como los mensajes no se deshacen con `@Transactional`, `MessageApiTest` purga la cola antes de cada test (`RabbitAdmin.purgeQueue`).
-- El escenario "RabbitMQ caído" se cubre a nivel de controller y publisher, y a mano parando `pet-rabbitmq`. Pararlo en un test de integración haría lento y frágil el contexto compartido.
+- El escenario "RabbitMQ caído" se cubre a nivel de controller y publisher, y a mano parando el contenedor `rabbitmq`. Pararlo en un test de integración haría lento y frágil el contexto compartido.
 - JaCoCo añade `com.dc.pet.messaging*` a los paquetes con mínimo del 80 %. `RabbitMessagingConfig` y `MessagingProperties` solo tienen declaraciones; si bajan la media, se excluyen como `config`.
 
 ## Risks / Trade-offs
@@ -141,9 +131,9 @@ Así `docker compose up -d --wait` levanta MySQL y RabbitMQ. La consola de gesti
 - [`/actuator/health` en `DOWN` por RabbitMQ aunque la API CRUD funcione] → Aceptado y documentado. Si molesta, se puede desactivar con `management.health.rabbit.enabled=false` sin cambiar el código.
 - [La cola acumula mensajes sin límite porque nadie consume] → Aceptado para este alcance, ya que la cola es durable y está pensada para un consumidor externo. Se puede purgar desde la consola de gestión.
 - [Los tests de integración tardan más en arrancar por el segundo contenedor] → Se comparte el contexto de Spring (misma configuración), así que el contenedor se levanta una sola vez por ejecución.
-- [Cuerpos muy grandes] → Sin límite propio. Los límites del servidor (Tomcat) y de RabbitMQ (`max_message_size`, 128 MiB por defecto) actúan antes.
+- [Cuerpos muy grandes] → Sin límite propio. Los límites del servidor (Tomcat) y de RabbitMQ (`max_message_size`, 16 MiB en el contenedor actual) actúan antes.
 
 ## Migration Plan
 
-1. `docker compose up -d --wait` levanta además `pet-rabbitmq`. Los datos de MySQL no cambian.
+1. Tener levantado el contenedor `rabbitmq` (`docker start rabbitmq`). Los datos de MySQL no cambian.
 2. Despliegue sin migración de datos. Rollback: volver a la versión 0.1.0. El exchange y la cola pueden quedarse en el broker o borrarse desde la consola sin efecto en la aplicación.

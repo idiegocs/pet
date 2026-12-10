@@ -8,8 +8,8 @@ Reglas de este plan:
 
 ## 1. Infraestructura de RabbitMQ
 
-- [ ] 1.1 Añadir el servicio `rabbitmq` a `compose.yaml` (`rabbitmq:4-management`, contenedor `pet-rabbitmq`, `pet`/`pet`, puertos 5672 y 15672, volumen `pet-rabbitmq-data`, healthcheck `rabbitmq-diagnostics -q ping`). Verificar a mano que `docker compose up -d --wait` deja `pet-mysql` y `pet-rabbitmq` sanos y que la consola `http://localhost:15672` admite `pet`/`pet`
-- [ ] 1.2 Añadir al `pom.xml` `spring-boot-starter-amqp` y, en test, `testcontainers-rabbitmq` (más el starter de test de AMQP si Spring Boot 4.2 lo separa); configurar en `application.yaml` `spring.rabbitmq` (host, puerto, `pet`/`pet`, `publisher-confirm-type: correlated`, `publisher-returns: true`, `template.mandatory: true`) y añadir a `TestcontainersConfiguration` un `RabbitMQContainer("rabbitmq:4-management")` con `@ServiceConnection`, comprobando el paquete de la clase en Testcontainers 2.x. Verificar: `./mvnw verify` pasa con todos los tests existentes, y a mano la aplicación arranca con `pet-rabbitmq` y `/actuator/health` muestra el componente `rabbit` en `UP`
+- [x] 1.1 Usar el contenedor `rabbitmq` existente (`rabbitmq:4-management`, puertos 5672 y 15672), sin cambiar `compose.yaml`. Sin código ni commit. Verificar a mano que el contenedor está en marcha y que la API de gestión responde con `guest`/`guest` (`curl -u guest:guest http://localhost:15672/api/whoami` → 200)
+- [ ] 1.2 Añadir al `pom.xml` `spring-boot-starter-amqp` y, en test, `testcontainers-rabbitmq` (más el starter de test de AMQP si Spring Boot 4.2 lo separa); configurar en `application.yaml` `spring.rabbitmq` (host, puerto, credenciales `${RABBITMQ_USERNAME:guest}`/`${RABBITMQ_PASSWORD:guest}`, `publisher-confirm-type: correlated`, `publisher-returns: true`, `template.mandatory: true`) y añadir a `TestcontainersConfiguration` un `RabbitMQContainer("rabbitmq:4-management")` con `@ServiceConnection`, comprobando el paquete de la clase en Testcontainers 2.x. Verificar: `./mvnw verify` pasa con todos los tests existentes, y a mano la aplicación arranca con el contenedor `rabbitmq` y `/actuator/health` muestra el componente `rabbit` en `UP`
 
 ## 2. Componente de publicación (`messaging`)
 
@@ -28,9 +28,9 @@ Reglas de este plan:
 
 ## 4. Integración, documentación y versión
 
-- [ ] 4.1 Con la aplicación arrancada, comprobar a mano los escenarios que no automatiza ningún test: parar `pet-rabbitmq` (`docker stop pet-rabbitmq`) y verificar que `POST /api/v1/messages` responde 503 Problem Details, que `GET /api/v1/species` sigue respondiendo 200 y que `/actuator/health` muestra `rabbit` en `DOWN`; arrancarlo de nuevo y comprobar que el siguiente envío responde 202 sin reiniciar la aplicación; arrancar la aplicación con RabbitMQ parado y verificar que arranca
+- [ ] 4.1 Con la aplicación arrancada, comprobar a mano los escenarios que no automatiza ningún test: parar el contenedor (`docker stop rabbitmq`) y verificar que `POST /api/v1/messages` responde 503 Problem Details, que `GET /api/v1/species` sigue respondiendo 200 y que `/actuator/health` muestra `rabbit` en `DOWN`; arrancarlo de nuevo (`docker start rabbitmq`) y comprobar que el siguiente envío responde 202 sin reiniciar la aplicación; arrancar la aplicación con RabbitMQ parado y verificar que arranca
 - [ ] 4.2 Actualizar `CLAUDE.md`, sin perder lo que ya dice:
-  - `docker compose up -d --wait` levanta también `pet-rabbitmq`; consola en `:15672` con `pet`/`pet`;
+  - la aplicación usa el contenedor `rabbitmq` existente (no está en compose): cómo arrancarlo, consola en `:15672`, credenciales por defecto `guest`/`guest` y variables `RABBITMQ_USERNAME`/`RABBITMQ_PASSWORD`;
   - paquete `messaging` con su puerto y su adaptador, y la regla de que solo `messaging.rabbit` importa Spring AMQP;
   - propiedades `pet.messaging.*`;
   - los tests de integración levantan RabbitMQ;
@@ -38,8 +38,8 @@ Reglas de este plan:
 
   Actualizar también `docs/arquitectura.md` (diagrama de capas con `MessageController → MessageService → MessagePublisher ← RabbitMessagePublisher → RabbitMQ`, y una fila en la tabla de verificación). Verificar que los comandos documentados funcionan tal como están escritos
 - [ ] 4.3 Subir la versión del `pom.xml` de `0.1.0` a `0.2.0` y añadir a `CHANGELOG.md` la sección `[0.2.0]` con fecha:
-  - `Added`: publicación de mensajes en RabbitMQ con confirmación, `POST /api/v1/messages`, exchange y cola declarados por la aplicación, `pet-rabbitmq` en compose;
-  - `Changed`: los tests de integración necesitan también la imagen de RabbitMQ, y `/actuator/health` incluye `rabbit`.
+  - `Added`: publicación de mensajes en RabbitMQ con confirmación, `POST /api/v1/messages`, exchange y cola declarados por la aplicación;
+  - `Changed`: la publicación de mensajes necesita RabbitMQ en `localhost:5672`, los tests de integración necesitan también la imagen de RabbitMQ, y `/actuator/health` incluye `rabbit`.
 
   Verificar que, tras `./mvnw verify`, `/actuator/info` muestra `0.2.0`
 - [ ] 4.4 Revisión de código de toda la rama frente a `main` con el agente `code-dics-reviewer`:
