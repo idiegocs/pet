@@ -18,6 +18,19 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+  # RabbitMQ: el contenedor `rabbitmq` que ya corre en la máquina (no está en compose.yaml).
+  # Otro usuario se pasa con RABBITMQ_USERNAME / RABBITMQ_PASSWORD.
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    # Un mensaje solo se da por enviado si el broker lo confirma (confirms)
+    # y lo ha podido enrutar a una cola (returns + mandatory)
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
   data:
     web:
       pageable:
