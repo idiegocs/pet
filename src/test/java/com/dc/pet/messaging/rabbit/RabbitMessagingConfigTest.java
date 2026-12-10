@@ -5,6 +5,8 @@ import com.rabbitmq.client.AMQP;
 import com.rabbitmq.client.Channel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.amqp.rabbit.connection.Connection;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.rabbit.core.RabbitAdmin;
@@ -98,6 +100,15 @@ class RabbitMessagingConfigTest {
         contextRunner
                 .withPropertyValues("pet.messaging.exchange=")
                 .run(context -> assertThat(context).hasFailed());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0s", "-1s"})
+    void rechazaUnTiempoDeConfirmacionQueNoSeaPositivo(String timeout) {
+        contextRunner
+                .withPropertyValues("pet.messaging.confirm-timeout=" + timeout)
+                .run(context -> assertThat(context).hasFailed()
+                        .getFailure().rootCause().hasMessageContaining("confirmTimeout"));
     }
 
     /** Lo mismo que hace el RabbitAdmin autoconfigurado al abrir la primera conexión. */

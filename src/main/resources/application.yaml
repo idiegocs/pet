@@ -25,6 +25,9 @@ spring:
     port: 5672
     username: ${RABBITMQ_USERNAME:guest}
     password: ${RABBITMQ_PASSWORD:guest}
+    # Sin esto el cliente espera hasta 60 s a un broker que no responde, bloqueando
+    # cada envío y el arranque. El peor caso de un POST es este tiempo más confirm-timeout.
+    connection-timeout: 5s
     # Un mensaje solo se da por enviado si el broker lo confirma (confirms)
     # y lo ha podido enrutar a una cola (returns + mandatory)
     publisher-confirm-type: correlated

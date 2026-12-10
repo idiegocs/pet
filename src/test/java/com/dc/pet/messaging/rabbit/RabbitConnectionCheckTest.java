@@ -6,11 +6,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.amqp.AmqpConnectException;
+import org.springframework.amqp.AmqpIOException;
 import org.springframework.amqp.rabbit.connection.Connection;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
+import java.io.IOException;
 import java.net.ConnectException;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -59,5 +61,28 @@ class RabbitConnectionCheckTest {
                 .contains("No se puede conectar con RabbitMQ en localhost:5672")
                 .contains("Connection refused")
                 .contains("La aplicación sigue en marcha");
+    }
+
+    @Test
+    void otroErrorAlConectarODeclararRegistraUnErrorDistintoYNoLanzaExcepcion(CapturedOutput output) {
+        given(connectionFactory.createConnection())
+                .willThrow(new AmqpIOException(new IOException("PRECONDITION_FAILED - inequivalent arg 'durable'")));
+
+        assertThatNoException().isThrownBy(check::checkConnection);
+
+        assertThat(output)
+                .contains("ERROR")
+                .contains("al conectar o declarar el exchange y la cola")
+                .contains("PRECONDITION_FAILED")
+                .doesNotContain("No se puede conectar");
+    }
+
+    @Test
+    void unErrorInesperadoTampocoImpideArrancar(CapturedOutput output) {
+        given(connectionFactory.createConnection()).willThrow(new IllegalStateException("inesperado"));
+
+        assertThatNoException().isThrownBy(check::checkConnection);
+
+        assertThat(output).contains("ERROR").contains("inesperado");
     }
 }

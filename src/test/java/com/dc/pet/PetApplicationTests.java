@@ -1,6 +1,7 @@
 package com.dc.pet;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.amqp.rabbit.connection.CachingConnectionFactory;
 import org.springframework.amqp.rabbit.connection.Connection;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +19,13 @@ class PetApplicationTests {
 
 	@Test
 	void contextLoads() {
+	}
+
+	/** Un broker que no responde no bloquea más de 5 s (el cliente espera 60 s por defecto). */
+	@Test
+	void elTiempoMaximoDeConexionConRabbitMqEsDe5Segundos() {
+		assertThat(((CachingConnectionFactory) rabbitConnectionFactory).getRabbitConnectionFactory()
+				.getConnectionTimeout()).isEqualTo(5_000);
 	}
 
 	/** La conexión apunta al RabbitMQ de Testcontainers, no al de localhost:5672. */
