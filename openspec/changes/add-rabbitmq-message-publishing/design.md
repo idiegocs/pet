@@ -29,6 +29,7 @@ com.dc.pet.messaging
 ├── MessagePublisher           interfaz: void publish(OutboundMessage message)
 ├── MessagePublishException    RuntimeException neutra (causa interna encadenada)
 ├── MessagingProperties        record @ConfigurationProperties("pet.messaging")
+├── MessagingConfig            @EnableConfigurationProperties(MessagingProperties): del puerto, no del adaptador
 └── rabbit
     ├── RabbitMessagingConfig  beans DirectExchange, Queue y Binding
     ├── RabbitConnectionCheck  comprueba la conexión al arrancar (INFO / ERROR)
@@ -79,8 +80,9 @@ spring:
   rabbitmq:
     host: localhost
     port: 5672
-    username: pet
-    password: pet
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    connection-timeout: 5s
     publisher-confirm-type: correlated
     publisher-returns: true
     template:
@@ -137,8 +139,9 @@ No se añade RabbitMQ a `compose.yaml`: la aplicación se conecta al contenedor 
 - [Un hilo HTTP queda bloqueado hasta `confirm-timeout` (5 s) si el broker va lento] → Timeout corto y configurable; la carga prevista es baja. Si hiciera falta, se pasaría a un modelo asíncrono.
 - [`/actuator/health` en `DOWN` por RabbitMQ aunque la API CRUD funcione] → Aceptado y documentado. Si molesta, se puede desactivar con `management.health.rabbit.enabled=false` sin cambiar el código.
 - [La cola acumula mensajes sin límite porque nadie consume] → Aceptado para este alcance, ya que la cola es durable y está pensada para un consumidor externo. Se puede purgar desde la consola de gestión.
-- [Los tests de integración tardan más en arrancar por el segundo contenedor] → Se comparte el contexto de Spring (misma configuración), así que el contenedor se levanta una sola vez por ejecución.
-- [Cuerpos muy grandes] → Sin límite propio. Los límites del servidor (Tomcat) y de RabbitMQ (`max_message_size`, 16 MiB en el contenedor actual) actúan antes.
+- [Los tests de integración tardan más en arrancar por el segundo contenedor] → Spring reutiliza el contexto entre clases con la misma configuración. Hay dos: el de los `*ApiTest` y `OpenApiDocsTest` (con `@AutoConfigureMockMvc`) y el del resto (`*RepositoryTest`, `RabbitMessagingTopologyTest`, `PetApplicationTests`). Como los contenedores son beans, cada contexto levanta su propio MySQL y su propio RabbitMQ: dos de cada por ejecución, no uno.
+- [Cuerpos muy grandes] → Sin límite propio en este cambio, y Tomcat no lo pone: `maxPostSize` solo se aplica a formularios, no a JSON. Un mensaje que supere `max_message_size` de RabbitMQ (16 MiB en el contenedor actual) hace que el broker cierre el canal, y el cliente recibe un 503 que no se arregla reintentando. Riesgo aceptado para este alcance; si hiciera falta, se limitaría el tamaño en la aplicación con una respuesta 413.
+- [Un broker que no responde (en lugar de rechazar la conexión)] → `spring.rabbitmq.connection-timeout: 5s`: sin él, el cliente espera hasta 60 s para abrir la conexión, bloqueando cada envío y el arranque. El peor caso de un POST es `connection-timeout` + `confirm-timeout`.
 
 ## Migration Plan
 

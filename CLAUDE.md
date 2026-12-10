@@ -45,7 +45,7 @@ Capas en `com.dc.pet`, con dependencias en un solo sentido: `controller → serv
 - `entity/`: mapeo JPA del esquema existente.
 - `dto/`: records `*Request` (validación con anotaciones que reflejan los tipos de columna; el constructor recorta los textos y pasa a null los opcionales en blanco, antes de validar; `OnCreate` es un grupo para campos obligatorios solo en el alta) y `*Response` con `from(entidad)`; `NamedRef(id, name)` incrusta especie/raza. `@JsonObjectNotEmpty` valida que un `JsonNode` sea un objeto con contenido (el error sale con el nombre del campo).
 - `exception/`: `NotFoundException` (404), `InvalidReferenceException` (400), `ConflictException` (409) y `ApiExceptionHandler`, que devuelve todo error como Problem Details (RFC 9457) con `errors[]` (`field`, `message`) en los fallos de validación y de tipo (p. ej. enum inválido), y traduce `MessagePublishException` a 503 sin exponer detalles del broker.
-- `messaging/`: publicación de mensajes, independiente del dominio. El puerto `MessagePublisher` y `OutboundMessage` no usan tipos de RabbitMQ; **solo `messaging.rabbit` importa Spring AMQP** (`RabbitMessagePublisher`, `RabbitMessagingConfig`, `RabbitConnectionCheck`). Ver "Mensajería (RabbitMQ)".
+- `messaging/`: publicación de mensajes, independiente del dominio. El puerto `MessagePublisher`, `OutboundMessage` y la configuración (`MessagingProperties`, registrada en `MessagingConfig`) no usan tipos de RabbitMQ; **solo `messaging.rabbit` importa Spring AMQP** (`RabbitMessagePublisher`, `RabbitMessagingConfig`, `RabbitConnectionCheck`). Ver "Mensajería (RabbitMQ)".
 - `config/`: `StartupVersionLogger` y `OpenApiConfig`.
 
 Las especificaciones de comportamiento están en `openspec/` (ver más abajo).
@@ -78,14 +78,16 @@ Las especificaciones de comportamiento están en `openspec/` (ver más abajo).
 - **No usar `docker stop rabbitmq`** si el contenedor se creó con `--rm`: pararlo lo borra junto con sus datos. Para simular una caída, `docker pause rabbitmq` / `docker unpause rabbitmq`; para arrancar sin broker, `./mvnw spring-boot:run -Dspring-boot.run.arguments=--spring.rabbitmq.port=5999`.
 - Destino en `pet.messaging.*` (`MessagingProperties`): exchange `notify.exchange` (direct), cola `notify.messages` y routing key `notify.message`, más `confirm-timeout` (5 s). La aplicación declara exchange, cola y binding al conectar (`RabbitAdmin`); no hace falta crearlos a mano.
 - `POST /api/v1/messages` recibe `{description, detail}` y publica `{id, description, detail}` con un `id` UUID generado, que es también el `message-id` AMQP y lo que devuelve el 202. El mensaje es JSON UTF-8 y persistente.
+- `spring.rabbitmq.connection-timeout: 5s`: sin él, un broker que no responde (en vez de rechazar la conexión) bloquea cada envío y el arranque hasta 60 s. El peor caso de un POST es `connection-timeout` + `confirm-timeout`.
 - Solo se responde 202 si el broker confirma el mensaje y lo ha enrutado a una cola (`publisher-confirm-type: correlated`, `publisher-returns`, `template.mandatory`). Si no, 503. Si la confirmación llega tarde, el cliente recibe 503 aunque el mensaje esté en la cola: un reintento lo duplica (los consumidores pueden descartarlo por el `id`).
 - La aplicación arranca sin RabbitMQ: `RabbitConnectionCheck` escribe un `ERROR` en el log, `/actuator/health` muestra `rabbit` en `DOWN` y la conexión se reintenta en cada envío.
 - En Spring Boot 4 el starter es `spring-boot-starter-rabbitmq`: `spring-boot-starter-amqp` es el cliente genérico de AMQP 1.0 y no trae `RabbitTemplate`.
+- El mensaje publicado lleva dos cabeceras internas de Spring AMQP, `spring_returned_message_correlation` y `spring_listener_return_correlation`, que añade `RabbitTemplate` para correlacionar los returns. Los consumidores pueden ignorarlas.
 - Para ver los mensajes: consola → *Queues* → `notify.messages` → *Get messages*. Muestra primero el más antiguo y, por defecto, solo uno; con *Ack Mode* "Nack message requeue true" no se consumen.
 
 ## Tests
 
-Un test por capa para cada recurso (especies, razas, mascotas, mensajes):
+Un test por capa para cada recurso (especies, razas, mascotas, mensajes; los mensajes no tienen repositorio):
 
 | Capa | Clase | Tipo |
 |---|---|---|

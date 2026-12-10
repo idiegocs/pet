@@ -48,7 +48,9 @@ class OpenApiDocsTest {
                 .andExpect(jsonPath("$.paths['/api/v1/messages'].post.responses['202']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/messages'].post.responses['400']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/messages'].post.responses['503']").exists())
-                .andExpect(jsonPath("$.components.schemas.MessageRequest").exists());
+                .andExpect(jsonPath("$.components.schemas.MessageRequest").exists())
+                .andExpect(jsonPath("$.components.schemas.MessageRequest.properties.detail.type").value("object"))
+                .andExpect(jsonPath("$.components.schemas.JsonNode").doesNotExist());
     }
 
     @Test

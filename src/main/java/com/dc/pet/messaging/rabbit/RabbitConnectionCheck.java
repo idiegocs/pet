@@ -1,5 +1,6 @@
 package com.dc.pet.messaging.rabbit;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.AmqpConnectException;
 import org.springframework.amqp.rabbit.connection.Connection;
@@ -18,13 +19,10 @@ import org.springframework.stereotype.Component;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class RabbitConnectionCheck {
 
     private final ConnectionFactory connectionFactory;
-
-    public RabbitConnectionCheck(ConnectionFactory connectionFactory) {
-        this.connectionFactory = connectionFactory;
-    }
 
     @EventListener(ApplicationReadyEvent.class)
     public void checkConnection() {

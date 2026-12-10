@@ -1,5 +1,6 @@
 package com.dc.pet.messaging.rabbit;
 
+import com.dc.pet.messaging.MessagingConfig;
 import com.dc.pet.messaging.MessagingProperties;
 import com.rabbitmq.client.AMQP;
 import com.rabbitmq.client.Channel;
@@ -35,7 +36,7 @@ class RabbitMessagingConfigTest {
     /** Carga application.yaml para comprobar los valores por defecto. */
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
             .withInitializer(new ConfigDataApplicationContextInitializer())
-            .withUserConfiguration(RabbitMessagingConfig.class);
+            .withUserConfiguration(MessagingConfig.class, RabbitMessagingConfig.class);
 
     private ConnectionFactory connectionFactory;
     private Channel channel;

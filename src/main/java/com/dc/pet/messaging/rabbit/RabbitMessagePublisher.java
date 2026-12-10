@@ -4,6 +4,7 @@ import com.dc.pet.messaging.MessagePublishException;
 import com.dc.pet.messaging.MessagePublisher;
 import com.dc.pet.messaging.MessagingProperties;
 import com.dc.pet.messaging.OutboundMessage;
+import lombok.RequiredArgsConstructor;
 import org.springframework.amqp.AmqpException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageBuilder;
@@ -29,18 +30,12 @@ import java.util.concurrent.TimeoutException;
  * exactamente los bytes y las propiedades del mensaje.
  */
 @Component
+@RequiredArgsConstructor
 public class RabbitMessagePublisher implements MessagePublisher {
 
     private final RabbitTemplate rabbitTemplate;
     private final JsonMapper jsonMapper;
     private final MessagingProperties properties;
-
-    public RabbitMessagePublisher(RabbitTemplate rabbitTemplate, JsonMapper jsonMapper,
-                                  MessagingProperties properties) {
-        this.rabbitTemplate = rabbitTemplate;
-        this.jsonMapper = jsonMapper;
-        this.properties = properties;
-    }
 
     @Override
     public void publish(OutboundMessage message) {

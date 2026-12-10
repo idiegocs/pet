@@ -44,7 +44,8 @@ flowchart TB
     end
 
     subgraph messaging["messaging — independiente del dominio"]
-        MP["MessagePublisher (puerto) · OutboundMessage · MessagePublishException"]
+        MP["MessagePublisher (puerto) · OutboundMessage · MessagingProperties"]
+        MPE[MessagePublishException]
         subgraph rabbit["messaging.rabbit — único paquete con Spring AMQP"]
             RMP["RabbitMessagePublisher (confirms + returns)"]
             RMC["RabbitMessagingConfig (exchange, cola, binding)"]
@@ -53,7 +54,7 @@ flowchart TB
     end
 
     subgraph exception["exception"]
-        EX["NotFound 404 · InvalidReference 400 · Conflict 409 · MessagePublish 503"]
+        EX["NotFound 404 · InvalidReference 400 · Conflict 409"]
         AEH["ApiExceptionHandler → Problem Details"]
     end
 
@@ -82,7 +83,8 @@ flowchart TB
     service -. usa .-> dto
     dto -. from / enums .-> entity
     service -. lanza .-> EX
-    MP -. lanza .-> EX
+    MP -. lanza .-> MPE
+    MPE -. capturada por, 503 .-> AEH
     EX -. capturada por .-> AEH
     AEH -. responde .-> client
 ```

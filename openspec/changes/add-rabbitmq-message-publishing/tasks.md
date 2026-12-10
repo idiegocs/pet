@@ -58,7 +58,7 @@ Reglas de este plan:
   - `Changed`: la publicación de mensajes necesita RabbitMQ en `localhost:5672`, los tests de integración necesitan también la imagen de RabbitMQ, y `/actuator/health` incluye `rabbit`.
 
   Verificar que, tras `./mvnw verify`, `/actuator/info` muestra `0.2.0`
-- [ ] 4.4 Revisión de código de toda la rama frente a `main` con el agente `code-dics-reviewer`:
+- [x] 4.4 Revisión de código de toda la rama frente a `main` con el agente `code-dics-reviewer`:
   - errores;
   - legibilidad;
   - reglas de capas;
