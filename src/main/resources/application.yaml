@@ -18,17 +18,47 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+  # RabbitMQ: el contenedor `rabbitmq` que ya corre en la máquina (no está en compose.yaml).
+  # Otro usuario se pasa con RABBITMQ_USERNAME / RABBITMQ_PASSWORD.
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    # Sin esto el cliente espera hasta 60 s a un broker que no responde, bloqueando
+    # cada envío y el arranque. El peor caso de un POST es este tiempo más confirm-timeout.
+    connection-timeout: 5s
+    # Un mensaje solo se da por enviado si el broker lo confirma (confirms)
+    # y lo ha podido enrutar a una cola (returns + mandatory)
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
   data:
     web:
       pageable:
         default-page-size: 20
         max-page-size: 100
 
+pet:
+  # Publicación de mensajes (MessagingProperties). La aplicación crea el exchange
+  # (direct), la cola y el binding si no existen.
+  messaging:
+    exchange: notify.exchange
+    queue: notify.messages
+    routing-key: notify.message
+    # Espera máxima de la confirmación del broker antes de responder 503
+    confirm-timeout: 5s
+
 management:
   endpoints:
     web:
       exposure:
         include: health,info
+  endpoint:
+    health:
+      # Estado de cada componente (db, rabbit...), sin sus detalles internos
+      show-components: always
   info:
     java:
       enabled: true

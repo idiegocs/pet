@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Proyecto
 
-API REST de gestión de mascotas (`com.dc.pet`): CRUD de especies, razas y mascotas sobre MySQL. Java 25, Spring Boot 4.2, Spring Data JPA (Hibernate 7), Bean Validation, springdoc-openapi, Maven (wrapper), Lombok, MySQL 8.4.
+API REST de gestión de mascotas (`com.dc.pet`): CRUD de especies, razas y mascotas sobre MySQL, y envío de mensajes a RabbitMQ (`POST /api/v1/messages`). Java 25, Spring Boot 4.2, Spring Data JPA (Hibernate 7), Spring AMQP (RabbitMQ), Bean Validation, springdoc-openapi, Maven (wrapper), Lombok, MySQL 8.4, RabbitMQ 4.
 
 Entorno de desarrollo: Windows (PowerShell / Git Bash) e IntelliJ IDEA.
 
@@ -18,30 +18,34 @@ Entorno de desarrollo: Windows (PowerShell / Git Bash) e IntelliJ IDEA.
 ./mvnw test -Dtest='PetServiceTest$Crear'        # una clase @Nested
 ./mvnw test -Dtest=PetControllerTest#creaYDevuelve201ConLocation   # un método (no sirve dentro de @Nested)
 ./mvnw test -Dtest='*ServiceTest'                # una capa (también *RepositoryTest, *ControllerTest, *ApiTest)
-./mvnw spring-boot:run                           # arrancar la aplicación (necesita pet-mysql levantado)
+./mvnw spring-boot:run                           # arrancar la aplicación (necesita pet-mysql; RabbitMQ es opcional para arrancar)
 
 docker compose up -d --wait                      # levantar MySQL (contenedor pet-mysql)
 docker compose down -v                           # borrar MySQL y sus datos (vuelve a ejecutar db/init al levantarlo)
 docker exec -it pet-mysql mysql -upet -ppet pet  # consola SQL
+
+# Enviar un mensaje (cuerpo en un fichero UTF-8, ver "Acentos desde Windows")
+curl -X POST localhost:8080/api/v1/messages -H "Content-Type: application/json" --data-binary @mensaje.json
 ```
 
 En PowerShell usar `.\mvnw.cmd` en lugar de `./mvnw`, con el argumento `-D` completo entre comillas: `.\mvnw.cmd test "-Dtest=*ServiceTest"`.
 
-- **Docker es obligatorio** para arrancar la aplicación (usa `pet-mysql`) y para los tests de integración (Testcontainers levanta su propio MySQL 8.4 con `db/init/`, independiente de `pet-mysql`). Los tests unitarios (`*ServiceTest`, `*ControllerTest`, `*ValidationTest`) no lo necesitan.
+- **Docker es obligatorio** para arrancar la aplicación (usa `pet-mysql` y, para enviar mensajes, el contenedor `rabbitmq`) y para los tests de integración (Testcontainers levanta su propio MySQL 8.4 con `db/init/` y su propio RabbitMQ, independientes de los de desarrollo). Los tests unitarios (`*ServiceTest`, `*ControllerTest`, `*ValidationTest`, `messaging.rabbit.*Test` salvo `RabbitMessagingTopologyTest`) no lo necesitan.
 - Swagger UI: `http://localhost:8080/swagger-ui.html` (especificación en `/v3/api-docs`).
-- Cobertura: tras `./mvnw verify`, informe en `target/site/jacoco/index.html`. El build falla si los paquetes `service`, `controller` o `exception` bajan del 80 % de líneas (`jacoco.line.minimum` en el `pom.xml`).
+- Cobertura: tras `./mvnw verify`, informe en `target/site/jacoco/index.html`. El build falla si los paquetes `service`, `controller`, `exception` o `messaging*` bajan del 80 % de líneas (`jacoco.line.minimum` en el `pom.xml`).
 - Si `./mvnw package` falla al reempaquetar el jar en Windows, suele ser porque hay una instancia de la aplicación usando `target/*.jar`: pararla.
 
 ## Arquitectura
 
 Capas en `com.dc.pet`, con dependencias en un solo sentido: `controller → service → repository → entity`.
 
-- `controller/`: endpoints `/api/v1/{species,breeds,pets}`. Solo trabajan con DTOs y llaman a un servicio; nunca usan repositorios ni devuelven entidades. Listados como `PagedModel` (`content` + `page`), orden por defecto con `@SortDefault` (no `@PageableDefault`, que fijaría el tamaño a 10 e ignoraría `default-page-size: 20`).
-- `service/`: reglas de negocio y único sitio con `@Transactional` (`readOnly` a nivel de clase). Reciben y devuelven DTOs. Las reglas que dependen de datos (existencia, raza de la especie, unicidad, dependientes) van aquí, no en anotaciones.
+- `controller/`: endpoints `/api/v1/{species,breeds,pets,messages}`. Solo trabajan con DTOs y llaman a un servicio; nunca usan repositorios ni devuelven entidades. Listados como `PagedModel` (`content` + `page`), orden por defecto con `@SortDefault` (no `@PageableDefault`, que fijaría el tamaño a 10 e ignoraría `default-page-size: 20`).
+- `service/`: reglas de negocio y único sitio con `@Transactional` (`readOnly` a nivel de clase). Reciben y devuelven DTOs. Las reglas que dependen de datos (existencia, raza de la especie, unicidad, dependientes) van aquí, no en anotaciones. `MessageService` no es transaccional: genera el `id` del mensaje y publica a través de `messaging.MessagePublisher`.
 - `repository/`: Spring Data JPA. Filtros opcionales con `Specification` (métodos estáticos en la propia interfaz) y `@EntityGraph` para cargar especie/raza sin consultas N+1.
 - `entity/`: mapeo JPA del esquema existente.
-- `dto/`: records `*Request` (validación con anotaciones que reflejan los tipos de columna; el constructor recorta los textos y pasa a null los opcionales en blanco, antes de validar; `OnCreate` es un grupo para campos obligatorios solo en el alta) y `*Response` con `from(entidad)`; `NamedRef(id, name)` incrusta especie/raza.
-- `exception/`: `NotFoundException` (404), `InvalidReferenceException` (400), `ConflictException` (409) y `ApiExceptionHandler`, que devuelve todo error como Problem Details (RFC 9457) con `errors[]` (`field`, `message`) en los fallos de validación y de tipo (p. ej. enum inválido).
+- `dto/`: records `*Request` (validación con anotaciones que reflejan los tipos de columna; el constructor recorta los textos y pasa a null los opcionales en blanco, antes de validar; `OnCreate` es un grupo para campos obligatorios solo en el alta) y `*Response` con `from(entidad)`; `NamedRef(id, name)` incrusta especie/raza. `@JsonObjectNotEmpty` valida que un `JsonNode` sea un objeto con contenido (el error sale con el nombre del campo).
+- `exception/`: `NotFoundException` (404), `InvalidReferenceException` (400), `ConflictException` (409) y `ApiExceptionHandler`, que devuelve todo error como Problem Details (RFC 9457) con `errors[]` (`field`, `message`) en los fallos de validación y de tipo (p. ej. enum inválido), y traduce `MessagePublishException` a 503 sin exponer detalles del broker.
+- `messaging/`: publicación de mensajes, independiente del dominio. El puerto `MessagePublisher`, `OutboundMessage` y la configuración (`MessagingProperties`, registrada en `MessagingConfig`) no usan tipos de RabbitMQ; **solo `messaging.rabbit` importa Spring AMQP** (`RabbitMessagePublisher`, `RabbitMessagingConfig`, `RabbitConnectionCheck`). Ver "Mensajería (RabbitMQ)".
 - `config/`: `StartupVersionLogger` y `OpenApiConfig`.
 
 Las especificaciones de comportamiento están en `openspec/` (ver más abajo).
@@ -68,9 +72,22 @@ Las especificaciones de comportamiento están en `openspec/` (ver más abajo).
 
 - Con `curl` desde Git Bash, un cuerpo JSON con acentos pasado con `-d` llega mal codificado y la API responde 400. Enviarlo desde un fichero UTF-8 (`--data-binary @fichero.json`) o probar desde Swagger UI.
 
+## Mensajería (RabbitMQ)
+
+- **RabbitMQ no está en `compose.yaml`**: la aplicación usa el contenedor `rabbitmq` (imagen `rabbitmq:4-management`) que ya corre en la máquina, en `localhost:5672`. Consola de gestión en `http://localhost:15672`. Credenciales por defecto `guest`/`guest`; otro usuario se pasa con las variables `RABBITMQ_USERNAME` y `RABBITMQ_PASSWORD`.
+- **No usar `docker stop rabbitmq`** si el contenedor se creó con `--rm`: pararlo lo borra junto con sus datos. Para simular una caída, `docker pause rabbitmq` / `docker unpause rabbitmq`; para arrancar sin broker, `./mvnw spring-boot:run -Dspring-boot.run.arguments=--spring.rabbitmq.port=5999`.
+- Destino en `pet.messaging.*` (`MessagingProperties`): exchange `notify.exchange` (direct), cola `notify.messages` y routing key `notify.message`, más `confirm-timeout` (5 s). La aplicación declara exchange, cola y binding al conectar (`RabbitAdmin`); no hace falta crearlos a mano.
+- `POST /api/v1/messages` recibe `{description, detail}` y publica `{id, description, detail}` con un `id` UUID generado, que es también el `message-id` AMQP y lo que devuelve el 202. El mensaje es JSON UTF-8 y persistente.
+- `spring.rabbitmq.connection-timeout: 5s`: sin él, un broker que no responde (en vez de rechazar la conexión) bloquea cada envío y el arranque hasta 60 s. El peor caso de un POST es `connection-timeout` + `confirm-timeout`.
+- Solo se responde 202 si el broker confirma el mensaje y lo ha enrutado a una cola (`publisher-confirm-type: correlated`, `publisher-returns`, `template.mandatory`). Si no, 503. Si la confirmación llega tarde, el cliente recibe 503 aunque el mensaje esté en la cola: un reintento lo duplica (los consumidores pueden descartarlo por el `id`).
+- La aplicación arranca sin RabbitMQ: `RabbitConnectionCheck` escribe un `ERROR` en el log, `/actuator/health` muestra `rabbit` en `DOWN` y la conexión se reintenta en cada envío.
+- En Spring Boot 4 el starter es `spring-boot-starter-rabbitmq`: `spring-boot-starter-amqp` es el cliente genérico de AMQP 1.0 y no trae `RabbitTemplate`.
+- El mensaje publicado lleva dos cabeceras internas de Spring AMQP, `spring_returned_message_correlation` y `spring_listener_return_correlation`, que añade `RabbitTemplate` para correlacionar los returns. Los consumidores pueden ignorarlas.
+- Para ver los mensajes: consola → *Queues* → `notify.messages` → *Get messages*. Muestra primero el más antiguo y, por defecto, solo uno; con *Ack Mode* "Nack message requeue true" no se consumen.
+
 ## Tests
 
-Un test por capa para cada recurso (especies, razas, mascotas):
+Un test por capa para cada recurso (especies, razas, mascotas, mensajes; los mensajes no tienen repositorio):
 
 | Capa | Clase | Tipo |
 |---|---|---|
@@ -78,9 +95,12 @@ Un test por capa para cada recurso (especies, razas, mascotas):
 | dto | `*RequestValidationTest` | Unitario: anotaciones de validación con un `Validator`, sin Spring |
 | service | `*ServiceTest` | Unitario con Mockito (repositorios mockeados) |
 | controller | `*ControllerTest` | `@WebMvcTest` + `@MockitoBean` del servicio: HTTP, JSON y errores |
-| api | `*ApiTest`, `OpenApiDocsTest` | Extremo a extremo: `@SpringBootTest` + MockMvc + MySQL real |
+| messaging | `RabbitMessagePublisherTest`, `RabbitMessagingConfigTest`, `RabbitConnectionCheckTest` | Unitario con la conexión mockeada (`RabbitTemplate`, o `ConnectionFactory`/`Connection`/`Channel`): sin broker |
+| messaging | `RabbitMessagingTopologyTest` | Integración: topología declarada en un RabbitMQ real (Testcontainers) |
+| api | `*ApiTest`, `OpenApiDocsTest` | Extremo a extremo: `@SpringBootTest` + MockMvc + MySQL y RabbitMQ reales |
 
-- Los tests de integración importan `TestcontainersConfiguration` (`@ServiceConnection`) y son `@Transactional`: cada test se deshace al terminar, así que pueden asumir los datos de ejemplo intactos.
+- Los tests de integración importan `TestcontainersConfiguration` (`@ServiceConnection` para MySQL y RabbitMQ) y los de base de datos son `@Transactional`: cada test se deshace al terminar, así que pueden asumir los datos de ejemplo intactos. Los mensajes no se deshacen: `MessageApiTest` y `RabbitMessagingTopologyTest` vacían la cola antes de cada test.
+- Los tests unitarios de RabbitMQ no abren conexiones reales: se mockea la conexión. Los de Testcontainers son un complemento.
 - Los de extremo a extremo se llaman `*ApiTest` y no `*IT` porque Surefire solo ejecuta `*Test`.
 - En Spring Boot 4, MockMvc está en `spring-boot-starter-webmvc-test` y las anotaciones `@WebMvcTest`/`@AutoConfigureMockMvc` en `org.springframework.boot.webmvc.test.autoconfigure`.
 

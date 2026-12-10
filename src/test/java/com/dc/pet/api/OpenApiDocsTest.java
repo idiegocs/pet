@@ -30,7 +30,7 @@ class OpenApiDocsTest {
     ObjectProvider<BuildProperties> buildProperties;
 
     @Test
-    void apiDocsIncluyeLosTresRecursosYLaVersionDelPom() throws Exception {
+    void apiDocsIncluyeLosRecursosYLaVersionDelPom() throws Exception {
         BuildProperties build = buildProperties.getIfAvailable();
         String expectedVersion = build != null ? build.getVersion() : "desconocida";
 
@@ -44,7 +44,13 @@ class OpenApiDocsTest {
                 .andExpect(jsonPath("$.paths['/api/v1/breeds/{id}']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/pets']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/pets/{id}']").exists())
-                .andExpect(jsonPath("$.components.schemas.PetRequest").exists());
+                .andExpect(jsonPath("$.components.schemas.PetRequest").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/messages'].post.responses['202']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/messages'].post.responses['400']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/messages'].post.responses['503']").exists())
+                .andExpect(jsonPath("$.components.schemas.MessageRequest").exists())
+                .andExpect(jsonPath("$.components.schemas.MessageRequest.properties.detail.type").value("object"))
+                .andExpect(jsonPath("$.components.schemas.JsonNode").doesNotExist());
     }
 
     @Test

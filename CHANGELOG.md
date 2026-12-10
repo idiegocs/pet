@@ -7,6 +7,27 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-10
+
+### Added
+
+- Envío de mensajes a RabbitMQ con `POST /api/v1/messages`:
+  - el cuerpo es `{description, detail}`: `description` obligatoria (se recorta, máximo 255 caracteres) y `detail` un objeto JSON libre con al menos una propiedad;
+  - se publica `{id, description, detail}` como JSON UTF-8 persistente, con un `id` (UUID) generado por la aplicación que es también el `message-id` AMQP;
+  - responde `202 Accepted` con el `id` solo cuando el broker confirma el mensaje y lo ha llevado a una cola; si no, `503` en formato Problem Details;
+  - un cuerpo inválido responde `400` con `errors[]` en `description` o `detail`.
+- La aplicación crea al conectar el exchange `notify.exchange` (direct), la cola `notify.messages` (ambos durables) y su binding con la routing key `notify.message`. Los nombres y la espera máxima de confirmación (5 s) se configuran en `pet.messaging.*`.
+- Componente de publicación desacoplado: el resto de la aplicación publica a través de `MessagePublisher`, sin depender de RabbitMQ.
+- Aviso en el log al arrancar: `INFO` si conecta con RabbitMQ y `ERROR` si no, sin impedir el arranque.
+- Tests de la mensajería: unitarios con la conexión a RabbitMQ mockeada, e integración y extremo a extremo con RabbitMQ en Testcontainers.
+
+### Changed
+
+- Enviar mensajes requiere RabbitMQ en `localhost:5672` (credenciales `guest`/`guest` por defecto, o `RABBITMQ_USERNAME` y `RABBITMQ_PASSWORD`). La aplicación arranca y el resto de la API funciona sin él.
+- Los tests de integración necesitan también la imagen de RabbitMQ.
+- `/actuator/health` muestra el estado de cada componente, incluido `rabbit`; con RabbitMQ caído el estado global es `DOWN`.
+- La cobertura mínima del 80 % se exige también en los paquetes `messaging`.
+
 ## [0.1.0] - 2026-12-03
 
 ### Added
