@@ -29,7 +29,7 @@ Reglas de este plan:
 
 ## 3. Entrada REST
 
-- [ ] 3.1 Crear `dto/MessageRequest(description, detail)` (`@NotBlank @Size(max = 255)` y recorte de `description`; `@NotNull @JsonObjectNotEmpty` en `detail`), la anotación `dto/JsonObjectNotEmpty` con su validador, `dto/MessageAcceptedResponse(String id)` y `service/MessageService` (genera el `id` UUID, publica `OutboundMessage` y devuelve el `id`; sin `@Transactional`).
+- [x] 3.1 Crear `dto/MessageRequest(description, detail)` (`@NotBlank @Size(max = 255)` y recorte de `description`; `@NotNull @JsonObjectNotEmpty` en `detail`), la anotación `dto/JsonObjectNotEmpty` con su validador, `dto/MessageAcceptedResponse(String id)` y `service/MessageService` (genera el `id` UUID, publica `OutboundMessage` y devuelve el `id`; sin `@Transactional`).
 
   Verificar:
   - `MessageRequestValidationTest`: `description` ausente, en blanco o de 256 caracteres → error en `description`; recorte de espacios; `detail` ausente, array, texto, número o `{}` → error en `detail`; un cuerpo válido no tiene errores;
