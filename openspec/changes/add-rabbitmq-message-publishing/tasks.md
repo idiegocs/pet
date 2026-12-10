@@ -53,7 +53,7 @@ Reglas de este plan:
   - cómo enviar un mensaje con `curl` y verlo en la cola.
 
   Actualizar también `docs/arquitectura.md` (diagrama de capas con `MessageController → MessageService → MessagePublisher ← RabbitMessagePublisher → RabbitMQ`, y una fila en la tabla de verificación). Verificar que los comandos documentados funcionan tal como están escritos
-- [ ] 4.3 Subir la versión del `pom.xml` de `0.1.0` a `0.2.0` y añadir a `CHANGELOG.md` la sección `[0.2.0]` con fecha:
+- [x] 4.3 Subir la versión del `pom.xml` de `0.1.0` a `0.2.0` y añadir a `CHANGELOG.md` la sección `[0.2.0]` con fecha:
   - `Added`: publicación de mensajes en RabbitMQ con confirmación, `POST /api/v1/messages`, exchange y cola declarados por la aplicación;
   - `Changed`: la publicación de mensajes necesita RabbitMQ en `localhost:5672`, los tests de integración necesitan también la imagen de RabbitMQ, y `/actuator/health` incluye `rabbit`.
 
