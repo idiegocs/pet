@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.dc</groupId>
 	<artifactId>pet</artifactId>
-	<version>0.2.0</version>
+	<version>0.3.0</version>
 	<name/>
 	<description/>
 	<url/>
@@ -40,6 +40,18 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter</artifactId>
+			<!-- Log4j2 en lugar de Logback. Al ser dependencia directa, esta exclusión
+			     vale también para los starters que traen spring-boot-starter de forma transitiva -->
+			<exclusions>
+				<exclusion>
+					<groupId>org.springframework.boot</groupId>
+					<artifactId>spring-boot-starter-logging</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-log4j2</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -134,7 +146,7 @@
 			</plugin>
 			<plugin>
 				<!-- Cobertura: ./mvnw verify genera target/site/jacoco/index.html
-				     y falla si service, controller, exception o messaging bajan del mínimo -->
+				     y falla si service, controller, exception, messaging o logging bajan del mínimo -->
 				<groupId>org.jacoco</groupId>
 				<artifactId>jacoco-maven-plugin</artifactId>
 				<version>${jacoco.version}</version>
@@ -167,6 +179,7 @@
 										<include>com.dc.pet.controller</include>
 										<include>com.dc.pet.exception</include>
 										<include>com.dc.pet.messaging*</include>
+										<include>com.dc.pet.logging</include>
 									</includes>
 									<limits>
 										<limit>
@@ -180,6 +193,16 @@
 						</configuration>
 					</execution>
 				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<systemPropertyVariables>
+						<!-- El log de los tests va a target/logs, no a logs/ (ver log4j2-spring.xml) -->
+						<LOG_PATH>${project.build.directory}/logs</LOG_PATH>
+					</systemPropertyVariables>
+				</configuration>
 			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>

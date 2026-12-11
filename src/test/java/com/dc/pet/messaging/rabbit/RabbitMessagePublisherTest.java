@@ -1,16 +1,21 @@
 package com.dc.pet.messaging.rabbit;
 
+import com.dc.pet.logging.LogCapture;
+import com.dc.pet.logging.RequestIds;
 import com.dc.pet.messaging.MessagePublishException;
 import com.dc.pet.messaging.MessagingProperties;
 import com.dc.pet.messaging.OutboundMessage;
+import org.apache.logging.log4j.Level;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.stubbing.Answer;
+import org.slf4j.MDC;
 import org.springframework.amqp.AmqpConnectException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageDeliveryMode;
@@ -46,6 +51,9 @@ class RabbitMessagePublisherTest {
 
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
 
+    @RegisterExtension
+    final LogCapture logs = LogCapture.of(RabbitMessagePublisher.class);
+
     @Mock
     private RabbitTemplate rabbitTemplate;
 
@@ -62,8 +70,9 @@ class RabbitMessagePublisherTest {
     }
 
     @AfterEach
-    void clearInterruptFlag() {
+    void clearInterruptFlagAndMdc() {
         Thread.interrupted();
+        MDC.clear();
     }
 
     @Test
@@ -107,6 +116,30 @@ class RabbitMessagePublisherTest {
     }
 
     @Test
+    void duranteUnaPeticionLlevaLaCabeceraXRequestId() {
+        brokerAnswers(correlation -> correlation.getFuture().complete(new CorrelationData.Confirm(true, null)));
+        MDC.put(RequestIds.MDC_KEY, "pedido-42");
+
+        publisher.publish(message);
+
+        Message sent = sentMessage();
+        assertThat(sent.getMessageProperties().<String>getHeader(RabbitMessagePublisher.REQUEST_ID_HEADER))
+                .isEqualTo("pedido-42");
+        assertThat(jsonMapper.readTree(new String(sent.getBody(), StandardCharsets.UTF_8)).propertyNames())
+                .containsExactly("id", "description", "detail");
+    }
+
+    @Test
+    void fueraDeUnaPeticionNoLlevaLaCabeceraXRequestId() {
+        brokerAnswers(correlation -> correlation.getFuture().complete(new CorrelationData.Confirm(true, null)));
+
+        publisher.publish(message);
+
+        assertThat(sentMessage().getMessageProperties().getHeaders())
+                .doesNotContainKey(RabbitMessagePublisher.REQUEST_ID_HEADER);
+    }
+
+    @Test
     void unNackLanzaMessagePublishException() {
         brokerAnswers(correlation -> correlation.getFuture().complete(new CorrelationData.Confirm(false, "cola llena")));
 
@@ -114,6 +147,7 @@ class RabbitMessagePublisherTest {
                 .isInstanceOf(MessagePublishException.class)
                 .hasMessageContaining("rechazado")
                 .hasMessageContaining("cola llena");
+        assertSingleWarn("rechazado", "cola llena");
     }
 
     @Test
@@ -128,6 +162,7 @@ class RabbitMessagePublisherTest {
                 .isInstanceOf(MessagePublishException.class)
                 .hasMessageContaining("enrutar")
                 .hasMessageContaining("NO_ROUTE");
+        assertSingleWarn("enrutar", "NO_ROUTE", "exchange notify.exchange", "routing key notify.message");
     }
 
     @Test
@@ -138,6 +173,7 @@ class RabbitMessagePublisherTest {
                 .isInstanceOf(MessagePublishException.class)
                 .hasMessageContaining("no ha confirmado")
                 .hasCauseInstanceOf(TimeoutException.class);
+        assertSingleWarn("no ha confirmado", "PT0.1S");
     }
 
     @Test
@@ -148,6 +184,7 @@ class RabbitMessagePublisherTest {
         assertThatThrownBy(() -> publisher.publish(message))
                 .isInstanceOf(MessagePublishException.class)
                 .hasCauseInstanceOf(AmqpConnectException.class);
+        assertSingleWarn("No se ha podido enviar", "Connection refused");
     }
 
     @Test
@@ -157,6 +194,7 @@ class RabbitMessagePublisherTest {
         assertThatThrownBy(() -> publisher.publish(message))
                 .isInstanceOf(MessagePublishException.class)
                 .hasRootCauseMessage("canal cerrado");
+        assertSingleWarn("confirmación", "canal cerrado");
     }
 
     @Test
@@ -167,6 +205,38 @@ class RabbitMessagePublisherTest {
                 .isInstanceOf(MessagePublishException.class)
                 .hasCauseInstanceOf(InterruptedException.class);
         assertThat(Thread.currentThread().isInterrupted()).isTrue();
+        assertSingleWarn("Interrumpido");
+    }
+
+    @Test
+    void registraElInicioYLaConfirmacionConElTiempoDeEspera() {
+        brokerAnswers(correlation -> correlation.getFuture().complete(new CorrelationData.Confirm(true, null)));
+
+        publisher.publish(message);
+
+        assertThat(logs.events()).extracting(LogCapture.Event::level).containsExactly(Level.INFO, Level.INFO);
+        assertThat(logs.events().get(0).message())
+                .isEqualTo("Publicando mensaje " + ID + " en exchange notify.exchange con routing key notify.message");
+        assertThat(logs.events().get(1).message())
+                .matches("Mensaje " + ID + " confirmado por RabbitMQ en \\d+ ms");
+    }
+
+    @Test
+    void elLogNoContieneElContenidoDelMensaje() {
+        brokerAnswers(correlation -> correlation.getFuture().complete(new CorrelationData.Confirm(false, "cola llena")));
+
+        assertThatThrownBy(() -> publisher.publish(message)).isInstanceOf(MessagePublishException.class);
+
+        assertThat(logs.events()).isNotEmpty().allSatisfy(event -> assertThat(event.message())
+                .doesNotContain("Vacuna pendiente", "Canela", "etiquetas"));
+    }
+
+    /** Un único WARN con el id del mensaje y los textos dados, sin traza de excepción (la escribe quien la trate). */
+    private void assertSingleWarn(String... texts) {
+        assertThat(logs.events(Level.WARN)).singleElement().satisfies(event -> {
+            assertThat(event.message()).contains(ID).contains(texts);
+            assertThat(event.thrown()).isNull();
+        });
     }
 
     /** Simula lo que haría el broker con la CorrelationData del envío. */

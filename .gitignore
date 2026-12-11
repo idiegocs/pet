@@ -31,3 +31,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Logs de la aplicación (log4j2-spring.xml) ###
+logs/

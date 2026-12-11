@@ -1,9 +1,12 @@
 package com.dc.pet.api;
 
 import com.dc.pet.TestcontainersConfiguration;
+import com.dc.pet.logging.RequestIds;
 import com.dc.pet.messaging.MessagingProperties;
+import com.dc.pet.messaging.rabbit.RabbitMessagePublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageDeliveryMode;
@@ -12,6 +15,8 @@ import org.springframework.amqp.rabbit.core.RabbitAdmin;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -23,6 +28,9 @@ import tools.jackson.databind.json.JsonMapper;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -38,6 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
+@ExtendWith(OutputCaptureExtension.class)
 class MessageApiTest {
 
     @Autowired
@@ -148,6 +157,20 @@ class MessageApiTest {
     }
 
     @Test
+    void elMensajeLlevaElRequestIdDeLaPeticionSinCambiarElCuerpo() throws Exception {
+        mvc.perform(post("/api/v1/messages")
+                        .header(RequestIds.HEADER, "pedido-42")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"description\": \"hola\", \"detail\": {\"a\": 1}}".getBytes(StandardCharsets.UTF_8)))
+                .andExpect(status().isAccepted());
+
+        Message message = receive();
+        assertThat(message.getMessageProperties().<String>getHeader(RabbitMessagePublisher.REQUEST_ID_HEADER))
+                .isEqualTo("pedido-42");
+        assertThat(body(message).propertyNames()).containsExactly("id", "description", "detail");
+    }
+
+    @Test
     void unCuerpoInvalidoNoPublicaNada() throws Exception {
         postMessage("{\"description\": \"   \", \"detail\": []}")
                 .andExpect(status().isBadRequest())
@@ -159,6 +182,48 @@ class MessageApiTest {
 
     @Test
     void sinBindingElMensajeNoEsEnrutableYResponde503() throws Exception {
+        sinBindingResponde503();
+        assertThat(rabbitTemplate.receive(messaging.queue())).isNull();
+    }
+
+    @Test
+    void elFalloDejaLaTrazaDeLaExcepcionUnaSolaVez(CapturedOutput output) throws Exception {
+        sinBindingResponde503();
+
+        Matcher stackTraces = Pattern.compile("(?m)^com\\.dc\\.pet\\.messaging\\.MessagePublishException: ")
+                .matcher(output.getOut());
+        assertThat(stackTraces.results().count()).isEqualTo(1);
+        // La causa sale en el WARN del publicador (sin los colores de %highlight)
+        assertThat(output.getOut().replaceAll("\u001B\\[[;\\d]*m", ""))
+                .containsPattern("WARN .*c\\.d\\.p\\.m\\.r\\.RabbitMessagePublisher:\\d+ - RabbitMQ no ha podido enrutar el mensaje");
+    }
+
+    @Test
+    void elEnvioQuedaEnElLogConElRequestIdDeLaPeticion(CapturedOutput output) throws Exception {
+        String requestId = "envio-" + UUID.randomUUID();
+
+        String response = mvc.perform(post("/api/v1/messages")
+                        .header(RequestIds.HEADER, requestId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"description\": \"Vacuna pendiente\", \"detail\": {\"mascota\": \"Toby\"}}"
+                                .getBytes(StandardCharsets.UTF_8)))
+                .andExpect(status().isAccepted())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String id = jsonMapper.readTree(response).get("id").asString();
+
+        String tag = "\\[" + Pattern.quote(requestId) + "] ";
+        assertThat(output.getOut())
+                .containsPattern(tag + "c\\.d\\.p\\.m\\.r\\.RabbitMessagePublisher:\\d+ - Publicando mensaje " + id
+                        + " en exchange " + messaging.exchange() + " con routing key " + messaging.routingKey())
+                .containsPattern(tag + "c\\.d\\.p\\.m\\.r\\.RabbitMessagePublisher:\\d+ - Mensaje " + id
+                        + " confirmado por RabbitMQ en \\d+ ms")
+                .containsPattern(tag + "c\\.d\\.p\\.l\\.RequestIdFilter:\\d+ - POST /api/v1/messages -> 202 ")
+                .doesNotContain("Vacuna pendiente", "Toby");
+        receive();
+    }
+
+    /** Quita el binding para que el mensaje no sea enrutable, comprueba el 503 y lo restaura. */
+    private void sinBindingResponde503() throws Exception {
         rabbitAdmin.removeBinding(messagingBinding);
         try {
             postMessage("{\"description\": \"hola\", \"detail\": {\"a\": 1}}")
@@ -169,7 +234,5 @@ class MessageApiTest {
         } finally {
             rabbitAdmin.declareBinding(messagingBinding);
         }
-
-        assertThat(rabbitTemplate.receive(messaging.queue())).isNull();
     }
 }

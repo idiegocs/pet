@@ -56,7 +56,8 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
      */
     @ExceptionHandler(MessagePublishException.class)
     ProblemDetail handleMessagePublish(MessagePublishException ex) {
-        logger.warn("No se ha podido publicar un mensaje: " + ex.getMessage(), ex);
+        // La causa ya está en el WARN del publicador y en la primera línea de la traza
+        logger.warn("No se ha podido publicar un mensaje", ex);
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
                 "No se ha podido enviar el mensaje; inténtelo más tarde");
     }

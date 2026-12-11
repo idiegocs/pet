@@ -7,6 +7,21 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-11
+
+### Added
+
+- Identificador de petición (requestId): se toma de la cabecera `X-Request-Id` si es válida (1-64 caracteres entre letras, dígitos, `.`, `_`, `:` y `-`) o se genera un UUID. Aparece en cada línea de log de la petición y se devuelve en la cabecera `X-Request-Id` de toda respuesta.
+- Los errores Problem Details incluyen la propiedad `requestId`.
+- Una línea de log por petición con método, ruta, estado y duración (`GET /api/v1/species -> 200 (12 ms)`), salvo en `/actuator/**`.
+- Log del envío a RabbitMQ: inicio de la publicación y confirmación con su tiempo de espera, o un `WARN` con la causa del fallo. El contenido del mensaje no se escribe en el log.
+- Los mensajes publicados durante una petición llevan la cabecera AMQP `x-request-id` con su requestId; el cuerpo no cambia.
+- Fichero de log `logs/pet.log` (carpeta configurable con `LOG_PATH` o `logging.file.path`), que rota cada día o a los 10 MB y conserva 7 ficheros comprimidos.
+
+### Changed
+
+- Log4j2 en lugar de Logback, con un formato de línea nuevo, igual que el de `notification-consumer`: `fecha NIVEL [hilo] [requestId] logger:línea - mensaje`.
+
 ## [0.2.0] - 2026-12-10
 
 ### Added
