@@ -8,7 +8,7 @@ Reglas de este plan:
 
 ## 1. Log4j2 con el formato del otro proyecto
 
-- [ ] 1.1 Cambiar Logback por Log4j2 en el `pom.xml`: excluir `spring-boot-starter-logging` de `spring-boot-starter` y añadir `spring-boot-starter-log4j2`. Crear `src/main/resources/log4j2-spring.xml` con la configuración de `notification-consumer` (consola con `follow="true"` y `%highlight`, `RollingFile` diario o de 10 MB comprimido con 7 ficheros, patrón `%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%t] [%X{requestId}] %c{1.}:%L - %m%n%ex`, UTF-8), con `LOG_NAME = pet` y `LOG_PATH = ${sys:LOG_PATH:-logs}`. Añadir `logs/` al `.gitignore` y `LOG_PATH = ${project.build.directory}/logs` en `systemPropertyVariables` de Surefire.
+- [x] 1.1 Cambiar Logback por Log4j2 en el `pom.xml`: excluir `spring-boot-starter-logging` de `spring-boot-starter` y añadir `spring-boot-starter-log4j2`. Crear `src/main/resources/log4j2-spring.xml` con la configuración de `notification-consumer` (consola con `follow="true"` y `%highlight`, `RollingFile` diario o de 10 MB comprimido con 7 ficheros, patrón `%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%t] [%X{requestId}] %c{1.}:%L - %m%n%ex`, UTF-8), con `LOG_NAME = pet` y `LOG_DIR = ${sys:LOG_PATH:-logs}`. Añadir `logs/` al `.gitignore` y `LOG_PATH = ${project.build.directory}/logs` en `systemPropertyVariables` de Surefire.
 
   Verificar:
   - `./mvnw dependency:tree` no contiene `logback-classic` ni `log4j-to-slf4j`, y sí `log4j-slf4j2-impl`;
