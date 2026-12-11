@@ -20,8 +20,8 @@ import java.util.concurrent.TimeUnit;
  * <p>
  * El requestId se toma de la cabecera {@code X-Request-Id} si es válida o se
  * genera; va al MDC (y por tanto a cada línea de log de la petición) y a la
- * misma cabecera de la respuesta. Es el primer filtro para que todo lo demás
- * ya lo tenga.
+ * misma cabecera de la respuesta. Va entre los primeros filtros
+ * ({@code HIGHEST_PRECEDENCE}) para que todo lo demás ya lo tenga.
  */
 @Slf4j
 @Component
@@ -54,9 +54,15 @@ public class RequestIdFilter extends OncePerRequestFilter {
         }
     }
 
-    /** Las comprobaciones de salud llegan cada pocos segundos: no se registran. */
+    /**
+     * Las comprobaciones de salud llegan cada pocos segundos: no se registran.
+     * Se decide con la ruta ya normalizada por el contenedor (servlet path + path info),
+     * no con la URI recibida: {@code /actuator/../api/v1/species} es una petición a la API
+     * y debe quedar en el log.
+     */
     private static boolean isActuator(HttpServletRequest request) {
-        String path = request.getRequestURI().substring(request.getContextPath().length());
+        String pathInfo = request.getPathInfo();
+        String path = request.getServletPath() + (pathInfo == null ? "" : pathInfo);
         return path.equals("/actuator") || path.startsWith("/actuator/");
     }
 }

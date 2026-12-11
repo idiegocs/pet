@@ -31,8 +31,11 @@ class RequestIdFilterTest {
         ((MockHttpServletResponse) res).setStatus(200);
     };
 
+    /** Petición sin context path: el contenedor pone en el servlet path la ruta normalizada. */
     private static MockHttpServletRequest get(String uri) {
-        return new MockHttpServletRequest("GET", uri);
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", uri);
+        request.setServletPath(uri);
+        return request;
     }
 
     @Test
@@ -127,11 +130,24 @@ class RequestIdFilterTest {
 
     @Test
     void conContextPathTambienExcluyeActuator() throws Exception {
-        MockHttpServletRequest request = get("/pet/actuator/health");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/pet/actuator/health");
         request.setContextPath("/pet");
+        request.setServletPath("/actuator/health");
 
         filter.doFilter(request, response, okChain);
 
         assertThat(logs.events()).isEmpty();
+    }
+
+    @Test
+    void unaRutaQueSaleDeActuatorConPuntosSiSeRegistra() throws Exception {
+        // Tomcat normaliza la ruta: atiende /api/v1/species aunque la URI empiece por /actuator
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/actuator/../api/v1/species");
+        request.setServletPath("/api/v1/species");
+
+        filter.doFilter(request, response, okChain);
+
+        assertThat(logs.events()).singleElement()
+                .satisfies(event -> assertThat(event.message()).startsWith("GET /actuator/../api/v1/species -> 200 "));
     }
 }
