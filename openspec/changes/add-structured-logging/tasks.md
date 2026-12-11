@@ -58,7 +58,7 @@ Reglas de este plan:
   - en tests, `LogCapture` para comprobar trazas y por qué no hay `log4j2-test.xml`.
 
   Actualizar también `docs/arquitectura.md` (filtro de requestId delante de los controladores y la cabecera hacia RabbitMQ). Verificar que los comandos documentados funcionan tal como están escritos
-- [ ] 4.2 Subir la versión del `pom.xml` de `0.2.0` a `0.3.0` y añadir a `CHANGELOG.md` la sección `[0.3.0]` con fecha:
+- [x] 4.2 Subir la versión del `pom.xml` de `0.2.0` a `0.3.0` y añadir a `CHANGELOG.md` la sección `[0.3.0]` con fecha:
   - `Added`: requestId por petición (cabecera `X-Request-Id`, en el log y en Problem Details), log de acceso, fichero de log rotativo, trazas del envío a RabbitMQ y cabecera `x-request-id` en los mensajes;
   - `Changed`: Log4j2 en lugar de Logback y nuevo formato de línea del log.
 
