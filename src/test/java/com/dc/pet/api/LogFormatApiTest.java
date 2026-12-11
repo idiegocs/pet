@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -58,7 +59,7 @@ class LogFormatApiTest {
         String text = "Mascota pequeña " + UUID.randomUUID();
         log.info(text);
 
-        Path file = Path.of(System.getProperty("LOG_PATH"), "pet.log");
+        Path file = Path.of(Objects.requireNonNullElse(System.getProperty("LOG_PATH"), "logs"), "pet.log");
         String content = Files.readString(file, StandardCharsets.UTF_8);
         assertThat(content).containsPattern(LINE + Pattern.quote(text));
         assertThat(content).doesNotContain("\u001B[");

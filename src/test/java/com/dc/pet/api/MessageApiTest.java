@@ -193,7 +193,9 @@ class MessageApiTest {
         Matcher stackTraces = Pattern.compile("(?m)^com\\.dc\\.pet\\.messaging\\.MessagePublishException: ")
                 .matcher(output.getOut());
         assertThat(stackTraces.results().count()).isEqualTo(1);
-        assertThat(output.getOut()).contains("WARN").contains("no ha podido enrutar el mensaje");
+        // La causa sale en el WARN del publicador (sin los colores de %highlight)
+        assertThat(output.getOut().replaceAll("\u001B\\[[;\\d]*m", ""))
+                .containsPattern("WARN .*c\\.d\\.p\\.m\\.r\\.RabbitMessagePublisher:\\d+ - RabbitMQ no ha podido enrutar el mensaje");
     }
 
     @Test
