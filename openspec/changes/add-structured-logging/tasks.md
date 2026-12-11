@@ -34,7 +34,7 @@ Reglas de este plan:
 
 ## 3. Trazas y correlación en el envío a RabbitMQ
 
-- [ ] 3.1 Añadir a `RabbitMessagePublisher` las trazas de la design (decisión 4): INFO al publicar (id, exchange, routing key), INFO al confirmar con el tiempo en ms, WARN sin traza en cada fallo con el mismo texto que la `MessagePublishException` (método privado que registra y crea la excepción). No escribir `description` ni `detail`.
+- [x] 3.1 Añadir a `RabbitMessagePublisher` las trazas de la design (decisión 4): INFO al publicar (id, exchange, routing key), INFO al confirmar con el tiempo en ms, WARN sin traza en cada fallo con el mismo texto que la `MessagePublishException` (método privado que registra y crea la excepción). No escribir `description` ni `detail`.
 
   Verificar con `RabbitMessagePublisherTest` (`RabbitTemplate` mockeado) y `LogCapture`:
   - confirmado → dos INFO con el `id`, exchange y routing key, y el tiempo en el segundo;
