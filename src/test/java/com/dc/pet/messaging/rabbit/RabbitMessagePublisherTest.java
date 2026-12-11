@@ -1,6 +1,7 @@
 package com.dc.pet.messaging.rabbit;
 
 import com.dc.pet.logging.LogCapture;
+import com.dc.pet.logging.RequestIds;
 import com.dc.pet.messaging.MessagePublishException;
 import com.dc.pet.messaging.MessagingProperties;
 import com.dc.pet.messaging.OutboundMessage;
@@ -14,6 +15,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.stubbing.Answer;
+import org.slf4j.MDC;
 import org.springframework.amqp.AmqpConnectException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageDeliveryMode;
@@ -68,8 +70,9 @@ class RabbitMessagePublisherTest {
     }
 
     @AfterEach
-    void clearInterruptFlag() {
+    void clearInterruptFlagAndMdc() {
         Thread.interrupted();
+        MDC.clear();
     }
 
     @Test
@@ -110,6 +113,30 @@ class RabbitMessagePublisherTest {
         assertThat(props.getMessageId()).isEqualTo(ID);
         assertThat(props.getTimestamp()).isNotNull();
         assertThat(props.getDeliveryMode()).isEqualTo(MessageDeliveryMode.PERSISTENT);
+    }
+
+    @Test
+    void duranteUnaPeticionLlevaLaCabeceraXRequestId() {
+        brokerAnswers(correlation -> correlation.getFuture().complete(new CorrelationData.Confirm(true, null)));
+        MDC.put(RequestIds.MDC_KEY, "pedido-42");
+
+        publisher.publish(message);
+
+        Message sent = sentMessage();
+        assertThat(sent.getMessageProperties().<String>getHeader(RabbitMessagePublisher.REQUEST_ID_HEADER))
+                .isEqualTo("pedido-42");
+        assertThat(jsonMapper.readTree(new String(sent.getBody(), StandardCharsets.UTF_8)).propertyNames())
+                .containsExactly("id", "description", "detail");
+    }
+
+    @Test
+    void fueraDeUnaPeticionNoLlevaLaCabeceraXRequestId() {
+        brokerAnswers(correlation -> correlation.getFuture().complete(new CorrelationData.Confirm(true, null)));
+
+        publisher.publish(message);
+
+        assertThat(sentMessage().getMessageProperties().getHeaders())
+                .doesNotContainKey(RabbitMessagePublisher.REQUEST_ID_HEADER);
     }
 
     @Test

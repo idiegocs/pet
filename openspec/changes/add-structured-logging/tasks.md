@@ -41,7 +41,7 @@ Reglas de este plan:
   - `AmqpException`, nack, return, timeout e interrupción → un WARN cada uno con el `id` y su causa, sin excepción adjunta;
   - ningún evento contiene la `description` ni el `detail` del mensaje de prueba;
   - con `OutputCaptureExtension` en `MessageApiTest`, un 503 por binding eliminado deja la traza de la excepción una sola vez en el log.
-- [ ] 3.2 Añadir la cabecera AMQP `x-request-id` con `RequestIds.current()` al construir el mensaje, solo si hay requestId.
+- [x] 3.2 Añadir la cabecera AMQP `x-request-id` con `RequestIds.current()` al construir el mensaje, solo si hay requestId.
 
   Verificar:
   - `RabbitMessagePublisherTest`: con requestId en el MDC el `Message` capturado lleva `x-request-id`; sin él no lleva la cabecera; el cuerpo no cambia;

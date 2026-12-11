@@ -3,6 +3,7 @@ package com.dc.pet.api;
 import com.dc.pet.TestcontainersConfiguration;
 import com.dc.pet.logging.RequestIds;
 import com.dc.pet.messaging.MessagingProperties;
+import com.dc.pet.messaging.rabbit.RabbitMessagePublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -153,6 +154,20 @@ class MessageApiTest {
         // AMQP guarda el timestamp en segundos
         assertThat(props.getTimestamp().toInstant())
                 .isBetween(before, Instant.now().plus(Duration.ofSeconds(1)));
+    }
+
+    @Test
+    void elMensajeLlevaElRequestIdDeLaPeticionSinCambiarElCuerpo() throws Exception {
+        mvc.perform(post("/api/v1/messages")
+                        .header(RequestIds.HEADER, "pedido-42")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"description\": \"hola\", \"detail\": {\"a\": 1}}".getBytes(StandardCharsets.UTF_8)))
+                .andExpect(status().isAccepted());
+
+        Message message = receive();
+        assertThat(message.getMessageProperties().<String>getHeader(RabbitMessagePublisher.REQUEST_ID_HEADER))
+                .isEqualTo("pedido-42");
+        assertThat(body(message).propertyNames()).containsExactly("id", "description", "detail");
     }
 
     @Test

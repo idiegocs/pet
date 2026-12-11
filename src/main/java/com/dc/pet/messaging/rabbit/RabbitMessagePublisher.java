@@ -1,5 +1,6 @@
 package com.dc.pet.messaging.rabbit;
 
+import com.dc.pet.logging.RequestIds;
 import com.dc.pet.messaging.MessagePublishException;
 import com.dc.pet.messaging.MessagePublisher;
 import com.dc.pet.messaging.MessagingProperties;
@@ -33,11 +34,17 @@ import java.util.concurrent.TimeoutException;
  * Cada publicación deja en el log su inicio y su confirmación (INFO) o la causa
  * del fallo (WARN, sin traza: la escribe quien traduce la excepción, p. ej. el
  * 503 de la API). Nunca se escribe el contenido del mensaje.
+ * <p>
+ * Si se publica durante una petición HTTP, el mensaje lleva su requestId en la
+ * cabecera {@value #REQUEST_ID_HEADER}, para que el consumidor continúe la traza.
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class RabbitMessagePublisher implements MessagePublisher {
+
+    /** Cabecera AMQP con el requestId de la petición que originó el mensaje. */
+    public static final String REQUEST_ID_HEADER = "x-request-id";
 
     private final RabbitTemplate rabbitTemplate;
     private final JsonMapper jsonMapper;
@@ -96,12 +103,15 @@ public class RabbitMessagePublisher implements MessagePublisher {
 
     private Message toAmqpMessage(OutboundMessage message) {
         byte[] body = jsonMapper.writeValueAsString(message).getBytes(StandardCharsets.UTF_8);
-        return MessageBuilder.withBody(body)
+        Message amqpMessage = MessageBuilder.withBody(body)
                 .setContentType(MessageProperties.CONTENT_TYPE_JSON)
                 .setContentEncoding(StandardCharsets.UTF_8.name())
                 .setMessageId(message.id())
                 .setTimestamp(new Date())
                 .setDeliveryMode(MessageDeliveryMode.PERSISTENT)
                 .build();
+        RequestIds.current().ifPresent(requestId ->
+                amqpMessage.getMessageProperties().setHeader(REQUEST_ID_HEADER, requestId));
+        return amqpMessage;
     }
 }
