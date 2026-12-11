@@ -7,6 +7,7 @@ import com.dc.pet.entity.Sex;
 import com.dc.pet.exception.ConflictException;
 import com.dc.pet.exception.InvalidReferenceException;
 import com.dc.pet.exception.NotFoundException;
+import com.dc.pet.logging.RequestIds;
 import com.dc.pet.service.PetService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -131,9 +132,11 @@ class PetControllerTest {
     void inexistenteDevuelve404() throws Exception {
         when(service.findById(99L)).thenThrow(new NotFoundException("mascota", 99L));
 
-        mvc.perform(get("/api/v1/pets/99"))
+        mvc.perform(get("/api/v1/pets/99").header(RequestIds.HEADER, "pedido-42"))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.detail").value("No existe mascota con id 99"));
+                .andExpect(header().string(RequestIds.HEADER, "pedido-42"))
+                .andExpect(jsonPath("$.detail").value("No existe mascota con id 99"))
+                .andExpect(jsonPath("$.requestId").value("pedido-42"));
     }
 
     @Test
@@ -160,7 +163,8 @@ class PetControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.errors", hasSize(2)))
-                .andExpect(jsonPath("$.errors[*].field").value(containsInAnyOrder("name", "weightKg")));
+                .andExpect(jsonPath("$.errors[*].field").value(containsInAnyOrder("name", "weightKg")))
+                .andExpect(jsonPath("$.requestId").isNotEmpty());
 
         verifyNoInteractions(service);
     }
@@ -252,6 +256,8 @@ class PetControllerTest {
     @Test
     void metodoNoSoportadoDevuelve405() throws Exception {
         mvc.perform(patch("/api/v1/pets/1").contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .andExpect(status().isMethodNotAllowed());
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.requestId").isNotEmpty());
     }
 }

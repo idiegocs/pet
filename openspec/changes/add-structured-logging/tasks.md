@@ -25,7 +25,7 @@ Reglas de este plan:
   - `RequestIdFilterTest` unitario (`MockHttpServletRequest`/`Response` y una `FilterChain` lambda que guarda el MDC): sin cabecera → UUID en MDC y en `X-Request-Id`; cabecera válida → se reutiliza; inválida → UUID; el MDC queda limpio después, también si la cadena lanza excepción; con `LogCapture`, un evento INFO de acceso con método, ruta sin query string, estado y duración, y con el requestId en el MDC; 500 si la cadena lanza excepción; ninguno para `/actuator/health`;
   - `RequestIdApiTest` (`@SpringBootTest` + MockMvc): `GET /api/v1/species` devuelve `X-Request-Id` (UUID, o `pedido-42` si se envía) y un 404 también la lleva; con `OutputCaptureExtension`, la línea de acceso contiene `[pedido-42]` y `GET /api/v1/species -> 200`;
   - a mano, `curl -i -H "X-Request-Id: prueba-1" localhost:8080/api/v1/species` devuelve la cabecera y `grep prueba-1 logs/pet.log` encuentra la línea de acceso.
-- [ ] 2.2 Crear `exception/ProblemDetailRequestIdAdvice` (`ResponseBodyAdvice`: añade `requestId` a todo `ProblemDetail`).
+- [x] 2.2 Crear `exception/ProblemDetailRequestIdAdvice` (`ResponseBodyAdvice`: añade `requestId` a todo `ProblemDetail`).
 
   Verificar:
   - test unitario del advice: añade `requestId` a un `ProblemDetail` cuando hay requestId en el MDC, no lo añade si no hay, y no toca otros cuerpos;
