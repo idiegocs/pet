@@ -50,7 +50,7 @@ Reglas de este plan:
 
 ## 4. Documentación, versión y revisión
 
-- [ ] 4.1 Actualizar `CLAUDE.md`, sin perder lo que ya dice:
+- [x] 4.1 Actualizar `CLAUDE.md`, sin perder lo que ya dice:
   - Log4j2 con `log4j2-spring.xml` (por qué `-spring`), formato de línea, consola y `logs/pet.log`, rotación, `LOG_PATH` / `logging.file.path`, y que los tests escriben en `target/logs`;
   - paquete `logging` (`RequestIds`, `RequestIdFilter`) en la arquitectura y la regla de que solo `RequestIds` conoce la clave del MDC;
   - cabecera `X-Request-Id`, `requestId` en Problem Details y `x-request-id` en los mensajes AMQP (junto a las cabeceras internas de Spring AMQP);

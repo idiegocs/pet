@@ -5,11 +5,18 @@ API REST de gestión de mascotas (`com.dc.pet`) organizada en capas con dependen
 
 El envío de mensajes sigue `controller → service → messaging`: el servicio publica a través del puerto `MessagePublisher`, y solo su adaptador (`messaging.rabbit`) conoce RabbitMQ.
 
+Toda petición pasa antes por `logging.RequestIdFilter`, que le asigna un requestId (cabecera `X-Request-Id` o un UUID) visible en cada línea de log, en la respuesta, en los errores Problem Details y en la cabecera AMQP `x-request-id` de los mensajes publicados.
+
 ## Capas y dependencias
 
 ```mermaid
 flowchart TB
     client([Cliente HTTP / Swagger UI])
+
+    subgraph logging["logging — transversal"]
+        RIF["RequestIdFilter (primer filtro: requestId + línea de acceso)"]
+        RID["RequestIds (cabecera, clave del MDC, current())"]
+    end
 
     subgraph controller["controller — /api/v1"]
         SC[SpeciesController]
@@ -56,6 +63,7 @@ flowchart TB
     subgraph exception["exception"]
         EX["NotFound 404 · InvalidReference 400 · Conflict 409"]
         AEH["ApiExceptionHandler → Problem Details"]
+        PDA["ProblemDetailRequestIdAdvice (+ requestId)"]
     end
 
     subgraph config["config"]
@@ -65,7 +73,9 @@ flowchart TB
     db[("MySQL 8.4<br/>db/init/")]
     mq[("RabbitMQ<br/>notify.exchange → notify.messages")]
 
-    client --> SC & BC & PC & MC
+    client --> RIF
+    RIF --> SC & BC & PC & MC
+    RIF & PDA & RMP -. leen .-> RID
     MC --> MS
     MS --> MP
     RMP -. implementa .-> MP
@@ -94,7 +104,8 @@ flowchart TB
 - **repository**: `Specification` estáticas en la propia interfaz (`BreedRepository.ofSpecies`, `PetRepository.matching`) y `@EntityGraph` para evitar N+1.
 - **dto**: depende de `entity` de forma intencionada (`*Response.from(entidad)` y enums `Sex`/`BreedSize`).
 - **exception**: `ApiExceptionHandler` convierte todo error en Problem Details (RFC 9457). `MessagePublishException` (de `messaging`) sale como 503 sin detalles del broker.
-- **messaging**: `MessagePublisher` y `OutboundMessage` no dependen de RabbitMQ ni del dominio. `messaging.rabbit` implementa el puerto, declara la topología y comprueba la conexión al arrancar.
+- **messaging**: `MessagePublisher` y `OutboundMessage` no dependen de RabbitMQ ni del dominio. `messaging.rabbit` implementa el puerto, declara la topología y comprueba la conexión al arrancar; registra en el log cada publicación y añade la cabecera `x-request-id`.
+- **logging**: `RequestIdFilter` y `RequestIds`. Solo `RequestIds` conoce la clave del MDC; `exception` y `messaging.rabbit` dependen de él, nunca del filtro ni de la capa web.
 
 ## Modelo de datos
 
@@ -156,6 +167,8 @@ Revisión de imports y anotaciones en `src/main/java`:
 | `entity/` sin dependencias internas; `exception/` solo conoce `MessagePublishException` de `messaging` | ✅ |
 | Solo `messaging.rabbit` importa Spring AMQP; `MessageService` depende del puerto `MessagePublisher` | ✅ |
 | Tests unitarios de RabbitMQ con la conexión mockeada; integración con Testcontainers | ✅ |
+| Solo `logging.RequestIds` conoce la clave `requestId` del MDC; `messaging.rabbit` no depende de la capa web | ✅ |
+| El log no incluye cuerpos de petición ni el contenido de los mensajes | ✅ |
 | Un test por capa y recurso (Repository, RequestValidation, Service, Controller, Api; mensajes sin Repository) | ✅ |
 
 No hay violaciones. La única dependencia que no sigue el sentido estricto de las capas es `dto → entity`, y es intencionada.

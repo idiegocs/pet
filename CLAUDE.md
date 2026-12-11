@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Proyecto
 
-API REST de gestión de mascotas (`com.dc.pet`): CRUD de especies, razas y mascotas sobre MySQL, y envío de mensajes a RabbitMQ (`POST /api/v1/messages`). Java 25, Spring Boot 4.2, Spring Data JPA (Hibernate 7), Spring AMQP (RabbitMQ), Bean Validation, springdoc-openapi, Maven (wrapper), Lombok, MySQL 8.4, RabbitMQ 4.
+API REST de gestión de mascotas (`com.dc.pet`): CRUD de especies, razas y mascotas sobre MySQL, y envío de mensajes a RabbitMQ (`POST /api/v1/messages`). Java 25, Spring Boot 4.2, Spring Data JPA (Hibernate 7), Spring AMQP (RabbitMQ), Bean Validation, springdoc-openapi, Log4j2, Maven (wrapper), Lombok, MySQL 8.4, RabbitMQ 4.
 
 Entorno de desarrollo: Windows (PowerShell / Git Bash) e IntelliJ IDEA.
 
@@ -26,13 +26,17 @@ docker exec -it pet-mysql mysql -upet -ppet pet  # consola SQL
 
 # Enviar un mensaje (cuerpo en un fichero UTF-8, ver "Acentos desde Windows")
 curl -X POST localhost:8080/api/v1/messages -H "Content-Type: application/json" --data-binary @mensaje.json
+
+# Seguir una petición en el log (el requestId lo devuelve la cabecera X-Request-Id, o se elige al llamar)
+curl -i -H "X-Request-Id: prueba-1" localhost:8080/api/v1/species
+grep prueba-1 logs/pet.log
 ```
 
 En PowerShell usar `.\mvnw.cmd` en lugar de `./mvnw`, con el argumento `-D` completo entre comillas: `.\mvnw.cmd test "-Dtest=*ServiceTest"`.
 
-- **Docker es obligatorio** para arrancar la aplicación (usa `pet-mysql` y, para enviar mensajes, el contenedor `rabbitmq`) y para los tests de integración (Testcontainers levanta su propio MySQL 8.4 con `db/init/` y su propio RabbitMQ, independientes de los de desarrollo). Los tests unitarios (`*ServiceTest`, `*ControllerTest`, `*ValidationTest`, `messaging.rabbit.*Test` salvo `RabbitMessagingTopologyTest`) no lo necesitan.
+- **Docker es obligatorio** para arrancar la aplicación (usa `pet-mysql` y, para enviar mensajes, el contenedor `rabbitmq`) y para los tests de integración (Testcontainers levanta su propio MySQL 8.4 con `db/init/` y su propio RabbitMQ, independientes de los de desarrollo). Los tests unitarios (`*ServiceTest`, `*ControllerTest`, `*ValidationTest`, `logging.*Test`, `ProblemDetailRequestIdAdviceTest`, `messaging.rabbit.*Test` salvo `RabbitMessagingTopologyTest`) no lo necesitan.
 - Swagger UI: `http://localhost:8080/swagger-ui.html` (especificación en `/v3/api-docs`).
-- Cobertura: tras `./mvnw verify`, informe en `target/site/jacoco/index.html`. El build falla si los paquetes `service`, `controller`, `exception` o `messaging*` bajan del 80 % de líneas (`jacoco.line.minimum` en el `pom.xml`).
+- Cobertura: tras `./mvnw verify`, informe en `target/site/jacoco/index.html`. El build falla si los paquetes `service`, `controller`, `exception`, `messaging*` o `logging` bajan del 80 % de líneas (`jacoco.line.minimum` en el `pom.xml`).
 - Si `./mvnw package` falla al reempaquetar el jar en Windows, suele ser porque hay una instancia de la aplicación usando `target/*.jar`: pararla.
 
 ## Arquitectura
@@ -44,7 +48,8 @@ Capas en `com.dc.pet`, con dependencias en un solo sentido: `controller → serv
 - `repository/`: Spring Data JPA. Filtros opcionales con `Specification` (métodos estáticos en la propia interfaz) y `@EntityGraph` para cargar especie/raza sin consultas N+1.
 - `entity/`: mapeo JPA del esquema existente.
 - `dto/`: records `*Request` (validación con anotaciones que reflejan los tipos de columna; el constructor recorta los textos y pasa a null los opcionales en blanco, antes de validar; `OnCreate` es un grupo para campos obligatorios solo en el alta) y `*Response` con `from(entidad)`; `NamedRef(id, name)` incrusta especie/raza. `@JsonObjectNotEmpty` valida que un `JsonNode` sea un objeto con contenido (el error sale con el nombre del campo).
-- `exception/`: `NotFoundException` (404), `InvalidReferenceException` (400), `ConflictException` (409) y `ApiExceptionHandler`, que devuelve todo error como Problem Details (RFC 9457) con `errors[]` (`field`, `message`) en los fallos de validación y de tipo (p. ej. enum inválido), y traduce `MessagePublishException` a 503 sin exponer detalles del broker.
+- `exception/`: `NotFoundException` (404), `InvalidReferenceException` (400), `ConflictException` (409) y `ApiExceptionHandler`, que devuelve todo error como Problem Details (RFC 9457) con `errors[]` (`field`, `message`) en los fallos de validación y de tipo (p. ej. enum inválido), y traduce `MessagePublishException` a 503 sin exponer detalles del broker. `ProblemDetailRequestIdAdvice` añade `requestId` a todo Problem Details (también a los errores propios de Spring MVC).
+- `logging/`: `RequestIdFilter` (primer filtro: asigna el requestId y escribe la línea de acceso) y `RequestIds`, **único sitio que conoce la clave `requestId` del MDC**; el resto lo lee con `RequestIds.current()`. Ver "Logging".
 - `messaging/`: publicación de mensajes, independiente del dominio. El puerto `MessagePublisher`, `OutboundMessage` y la configuración (`MessagingProperties`, registrada en `MessagingConfig`) no usan tipos de RabbitMQ; **solo `messaging.rabbit` importa Spring AMQP** (`RabbitMessagePublisher`, `RabbitMessagingConfig`, `RabbitConnectionCheck`). Ver "Mensajería (RabbitMQ)".
 - `config/`: `StartupVersionLogger` y `OpenApiConfig`.
 
@@ -72,6 +77,16 @@ Las especificaciones de comportamiento están en `openspec/` (ver más abajo).
 
 - Con `curl` desde Git Bash, un cuerpo JSON con acentos pasado con `-d` llega mal codificado y la API responde 400. Enviarlo desde un fichero UTF-8 (`--data-binary @fichero.json`) o probar desde Swagger UI.
 
+## Logging
+
+- **Log4j2**, no Logback: `spring-boot-starter-logging` está excluido de `spring-boot-starter` (al ser dependencia directa, vale para todos los starters). La configuración es `src/main/resources/log4j2-spring.xml`, con el mismo formato que el proyecto `notification-consumer`. Se llama `-spring` para que la cargue Spring Boot tras leer `application.yaml` y sigan funcionando `logging.level.*`.
+- Formato de línea: `2026-12-11T12:16:07.444-05:00 INFO  [hilo] [requestId] c.d.p.l.RequestIdFilter:48 - mensaje`, y la excepción en las líneas siguientes. `[]` fuera de una petición.
+- Destinos: consola (nivel coloreado) y `logs/pet.log` (sin colores, en `.gitignore`), que rota cada día o a los 10 MB a `pet-<fecha>-<n>.log.gz`, conservando 7. La carpeta se cambia con `-DLOG_PATH=...` o `logging.file.path`. En el XML la propiedad interna se llama `LOG_DIR` y no `LOG_PATH` (con el mismo nombre Log4j2 avisa de una referencia circular), y el nombre del fichero `LOG_NAME` (Spring Boot usa `LOG_FILE` para `logging.file.name`).
+- **requestId**: la cabecera `X-Request-Id` si vale (1-64 caracteres `[A-Za-z0-9._:-]`) o un UUID. Sale en cada línea de la petición, en la cabecera de respuesta, en `requestId` de los Problem Details y en la cabecera AMQP `x-request-id`.
+- Una línea INFO de acceso por petición (`GET /api/v1/species -> 200 (12 ms)`, sin query string); `/actuator/**` no la escribe.
+- Envío a RabbitMQ: INFO al publicar y al confirmar (con el tiempo de espera); WARN con la causa en cada fallo, sin traza, porque `ApiExceptionHandler` la escribe una sola vez al responder 503.
+- Nunca se escriben cuerpos de petición ni el contenido (`description`, `detail`) de los mensajes.
+
 ## Mensajería (RabbitMQ)
 
 - **RabbitMQ no está en `compose.yaml`**: la aplicación usa el contenedor `rabbitmq` (imagen `rabbitmq:4-management`) que ya corre en la máquina, en `localhost:5672`. Consola de gestión en `http://localhost:15672`. Credenciales por defecto `guest`/`guest`; otro usuario se pasa con las variables `RABBITMQ_USERNAME` y `RABBITMQ_PASSWORD`.
@@ -82,6 +97,7 @@ Las especificaciones de comportamiento están en `openspec/` (ver más abajo).
 - Solo se responde 202 si el broker confirma el mensaje y lo ha enrutado a una cola (`publisher-confirm-type: correlated`, `publisher-returns`, `template.mandatory`). Si no, 503. Si la confirmación llega tarde, el cliente recibe 503 aunque el mensaje esté en la cola: un reintento lo duplica (los consumidores pueden descartarlo por el `id`).
 - La aplicación arranca sin RabbitMQ: `RabbitConnectionCheck` escribe un `ERROR` en el log, `/actuator/health` muestra `rabbit` en `DOWN` y la conexión se reintenta en cada envío.
 - En Spring Boot 4 el starter es `spring-boot-starter-rabbitmq`: `spring-boot-starter-amqp` es el cliente genérico de AMQP 1.0 y no trae `RabbitTemplate`.
+- Si se publica durante una petición HTTP, el mensaje lleva la cabecera `x-request-id` con su requestId, para que el consumidor continúe la traza.
 - El mensaje publicado lleva dos cabeceras internas de Spring AMQP, `spring_returned_message_correlation` y `spring_listener_return_correlation`, que añade `RabbitTemplate` para correlacionar los returns. Los consumidores pueden ignorarlas.
 - Para ver los mensajes: consola → *Queues* → `notify.messages` → *Get messages*. Muestra primero el más antiguo y, por defecto, solo uno; con *Ack Mode* "Nack message requeue true" no se consumen.
 
@@ -97,10 +113,13 @@ Un test por capa para cada recurso (especies, razas, mascotas, mensajes; los men
 | controller | `*ControllerTest` | `@WebMvcTest` + `@MockitoBean` del servicio: HTTP, JSON y errores |
 | messaging | `RabbitMessagePublisherTest`, `RabbitMessagingConfigTest`, `RabbitConnectionCheckTest` | Unitario con la conexión mockeada (`RabbitTemplate`, o `ConnectionFactory`/`Connection`/`Channel`): sin broker |
 | messaging | `RabbitMessagingTopologyTest` | Integración: topología declarada en un RabbitMQ real (Testcontainers) |
-| api | `*ApiTest`, `OpenApiDocsTest` | Extremo a extremo: `@SpringBootTest` + MockMvc + MySQL y RabbitMQ reales |
+| logging | `RequestIdsTest`, `RequestIdFilterTest` | Unitario: petición y respuesta simuladas, sin Spring |
+| api | `*ApiTest`, `OpenApiDocsTest` | Extremo a extremo: `@SpringBootTest` + MockMvc + MySQL y RabbitMQ reales (`LogFormatApiTest` y `RequestIdApiTest` comprueban el log real) |
 
 - Los tests de integración importan `TestcontainersConfiguration` (`@ServiceConnection` para MySQL y RabbitMQ) y los de base de datos son `@Transactional`: cada test se deshace al terminar, así que pueden asumir los datos de ejemplo intactos. Los mensajes no se deshacen: `MessageApiTest` y `RabbitMessagingTopologyTest` vacían la cola antes de cada test.
 - Los tests unitarios de RabbitMQ no abren conexiones reales: se mockea la conexión. Los de Testcontainers son un complemento.
+- **Trazas en tests unitarios**: con `LogCapture` (`@RegisterExtension final LogCapture logs = LogCapture.of(Clase.class)`), que captura en memoria nivel, mensaje, MDC y excepción. Sin Spring, Log4j2 no carga `log4j2-spring.xml` y solo muestra ERROR, así que `OutputCaptureExtension` no vería INFO/WARN. En tests con `@SpringBootTest` sí se usa `OutputCaptureExtension` (la consola tiene `follow="true"`) y los códigos de color pueden aparecer en la salida. No hay `log4j2-test.xml` a propósito: Spring Boot lo usaría en lugar de la configuración real.
+- Los tests escriben el log en `target/logs` (`LOG_PATH` en Surefire), no en `logs/`.
 - Los de extremo a extremo se llaman `*ApiTest` y no `*IT` porque Surefire solo ejecuta `*Test`.
 - En Spring Boot 4, MockMvc está en `spring-boot-starter-webmvc-test` y las anotaciones `@WebMvcTest`/`@AutoConfigureMockMvc` en `org.springframework.boot.webmvc.test.autoconfigure`.
 
