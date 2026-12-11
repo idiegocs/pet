@@ -18,7 +18,7 @@ Reglas de este plan:
 
 ## 2. requestId por petición y log de acceso
 
-- [ ] 2.1 Crear en test el helper `LogCapture` (extensión JUnit 5 que engancha un appender en memoria al logger indicado, con su nivel, y guarda nivel, mensaje formateado, MDC y excepción de cada evento; lo quita al terminar). Crear `com.dc.pet.logging.RequestIds` (`HEADER`, `MDC_KEY`, validación `[A-Za-z0-9._:-]{1,64}`, `current()` como `Optional`) y `logging.RequestIdFilter` (`OncePerRequestFilter`, máxima precedencia: requestId de la cabecera o UUID, MDC y cabecera de respuesta antes de la cadena; en `finally` log de acceso INFO `GET /ruta -> 200 (n ms)`, salvo `/actuator/**`, y limpieza del MDC). Añadir `com.dc.pet.logging` a la regla de JaCoCo.
+- [x] 2.1 Crear en test el helper `LogCapture` (extensión JUnit 5 que engancha un appender en memoria al logger indicado, con su nivel, y guarda nivel, mensaje formateado, MDC y excepción de cada evento; lo quita al terminar). Crear `com.dc.pet.logging.RequestIds` (`HEADER`, `MDC_KEY`, validación `[A-Za-z0-9._:-]{1,64}`, `current()` como `Optional`) y `logging.RequestIdFilter` (`OncePerRequestFilter`, máxima precedencia: requestId de la cabecera o UUID, MDC y cabecera de respuesta antes de la cadena; en `finally` log de acceso INFO `GET /ruta -> 200 (n ms)`, salvo `/actuator/**`, y limpieza del MDC). Añadir `com.dc.pet.logging` a la regla de JaCoCo.
 
   Verificar:
   - `RequestIdsTest`: valores válidos (`pedido-42`, UUID, 64 caracteres) y no válidos (vacío, 65 caracteres, espacios, `\n`, `;`); `current()` vacío sin MDC y con valor con MDC;
