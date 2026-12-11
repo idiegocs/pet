@@ -14,7 +14,7 @@ flowchart TB
     client([Cliente HTTP / Swagger UI])
 
     subgraph logging["logging — transversal"]
-        RIF["RequestIdFilter (primer filtro: requestId + línea de acceso)"]
+        RIF["RequestIdFilter (de los primeros filtros: requestId + línea de acceso)"]
         RID["RequestIds (cabecera, clave del MDC, current())"]
     end
 
@@ -164,7 +164,7 @@ Revisión de imports y anotaciones en `src/main/java`:
 | Cada repositorio solo consulta su propia tabla (los conteos de razas y mascotas están en `BreedRepository` y `PetRepository`) | ✅ |
 | Reglas que dependen de datos en servicios (`existsBy…`, `countBySpeciesId`, `countByBreedId`) | ✅ |
 | Repositorios con `Specification` estáticas y `@EntityGraph` | ✅ |
-| `entity/` sin dependencias internas; `exception/` solo conoce `MessagePublishException` de `messaging` | ✅ |
+| `entity/` sin dependencias internas; `exception/` solo conoce `MessagePublishException` de `messaging` y `RequestIds` de `logging` | ✅ |
 | Solo `messaging.rabbit` importa Spring AMQP; `MessageService` depende del puerto `MessagePublisher` | ✅ |
 | Tests unitarios de RabbitMQ con la conexión mockeada; integración con Testcontainers | ✅ |
 | Solo `logging.RequestIds` conoce la clave `requestId` del MDC; `messaging.rabbit` no depende de la capa web | ✅ |

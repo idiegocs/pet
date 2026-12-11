@@ -27,7 +27,7 @@ Hoy la aplicación escribe con el formato por defecto de Logback, solo en consol
 
 - **Dependencias** (`pom.xml`): fuera Logback (`spring-boot-starter-logging`), entra `spring-boot-starter-log4j2`. Afecta también a los tests.
 - **Configuración**: nuevo `src/main/resources/log4j2-spring.xml`; `logs/` en `.gitignore`.
-- **Código**: nuevo filtro de requestId y log de acceso; `ApiExceptionHandler` (propiedad `requestId`); `RabbitMessagePublisher` (trazas y cabecera `x-request-id`).
+- **Código**: nuevo filtro de requestId y log de acceso; `ProblemDetailRequestIdAdvice` (propiedad `requestId` en todo Problem Details); `RabbitMessagePublisher` (trazas y cabecera `x-request-id`).
 - **API**: cabecera de respuesta nueva y propiedad nueva en Problem Details; ambos aditivos, sin romper clientes.
 - **Mensajes AMQP**: cabecera nueva `x-request-id`; aditiva, los consumidores pueden ignorarla.
 - **Operación**: la aplicación escribe en disco (`logs/` junto al directorio de trabajo, o `LOG_PATH`).

@@ -21,8 +21,6 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 ### Changed
 
 - Log4j2 en lugar de Logback, con un formato de línea nuevo, igual que el de `notification-consumer`: `fecha NIVEL [hilo] [requestId] logger:línea - mensaje`.
-- La traza de un fallo de publicación (503) aparece una sola vez en el log.
-- Los tests escriben su log en `target/logs`.
 
 ## [0.2.0] - 2026-12-10
 

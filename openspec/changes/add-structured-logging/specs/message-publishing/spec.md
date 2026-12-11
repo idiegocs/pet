@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Trazas de la publicación
-Cada publicación SHALL dejar en el log un evento al empezar y otro al terminar, con el `id` del mensaje, el exchange y la routing key. Si el broker lo confirma, el evento final MUST ser INFO e indicar el tiempo de espera de la confirmación en milisegundos; si falla, MUST ser WARN e indicar la causa.
+Cada publicación SHALL dejar en el log un evento al empezar, con el `id` del mensaje, el exchange y la routing key, y otro al terminar, con el `id`. Si el broker lo confirma, el evento final MUST ser INFO e indicar el tiempo de espera de la confirmación en milisegundos; si falla, MUST ser WARN e indicar la causa.
 
 #### Scenario: Mensaje confirmado
 - **WHEN** se publica el mensaje con `id` "X" y el broker lo confirma

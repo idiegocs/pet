@@ -63,7 +63,7 @@ Reglas de este plan:
   - `Changed`: Log4j2 en lugar de Logback y nuevo formato de línea del log.
 
   Verificar que, tras `./mvnw verify`, `/actuator/info` muestra `0.3.0`
-- [ ] 4.3 Revisión de código de toda la rama frente a `main` con el agente `code-dics-reviewer`:
+- [x] 4.3 Revisión de código de toda la rama frente a `main` con el agente `code-dics-reviewer`:
   - errores (MDC limpio en todos los caminos, cabecera puesta antes de enviar la respuesta);
   - legibilidad;
   - reglas de capas (`messaging.rabbit` solo depende de `logging.RequestIds`, no de la capa web);

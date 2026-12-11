@@ -79,7 +79,7 @@ Alternativa descartada: `log4j2-test.xml` en `src/test/resources`. Spring Boot t
 - [`%highlight` muestra códigos ANSI en consolas que no los interpretan (p. ej. la de Windows antigua)] → solo afecta a la consola; el fichero va sin colores. Igual que en el otro proyecto.
 - [Una petición con `X-Request-Id` repetido o elegido por el cliente puede mezclar trazas] → es intencionado para correlacionar con el llamante; el formato restringido evita abusos. No se usa para nada de seguridad.
 - [Log de acceso con un nivel INFO por petición más dos por mensaje enviado] → volumen bajo para esta API; se puede subir el nivel de `com.dc.pet.logging` con `logging.level`.
-- [El WARN del publicador y el WARN de `ApiExceptionHandler` dicen lo mismo en un fallo] → el primero da contexto en el momento (exchange, tiempos) y el segundo la traza; se asume a cambio de que el publicador también traza cuando lo usa otro componente sin pasar por el handler.
+- [El WARN del publicador y el WARN de `ApiExceptionHandler` repetirían la causa en un fallo] → el primero da la causa con su contexto (exchange, tiempos); el segundo solo dice "No se ha podido publicar un mensaje" y añade la traza, cuya primera línea ya repite la causa.
 
 ## Migration Plan
 
