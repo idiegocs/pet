@@ -7,6 +7,17 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-14
+
+### Added
+
+- Comprobación de la base de datos al arrancar: `INFO` con el producto, la versión y la URL si conecta, y validación del esquema contra las entidades. Si MySQL no responde o el esquema no encaja se escribe un `ERROR` en el log, sin impedir el arranque.
+
+### Changed
+
+- La aplicación arranca aunque MySQL esté caído: Hibernate ya no se conecta al arrancar para elegir el dialecto ni valida el esquema con `ddl-auto: validate` (lo hace la comprobación anterior; los tests siguen usando `validate`). La conexión se reintenta en cada petición y `/actuator/health` muestra `db` en `DOWN` mientras tanto.
+- Con la base de datos caída, las peticiones que la usan responden `503` en formato Problem Details, sin detalles internos, en lugar de `500`. La espera máxima para obtener una conexión baja de 30 s a 5 s.
+
 ## [0.3.0] - 2026-12-11
 
 ### Added
