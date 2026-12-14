@@ -1,6 +1,7 @@
 package com.dc.pet.exception;
 
 import com.dc.pet.messaging.MessagePublishException;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpHeaders;
@@ -9,6 +10,7 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -60,6 +62,18 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         logger.warn("No se ha podido publicar un mensaje", ex);
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
                 "No se ha podido enviar el mensaje; inténtelo más tarde");
+    }
+
+    /**
+     * La base de datos no está disponible: no se ha podido abrir la conexión o la
+     * transacción, o se ha perdido a mitad de la operación. La causa va al log;
+     * al cliente solo se le dice que reintente, sin detalles de la base de datos.
+     */
+    @ExceptionHandler({CannotCreateTransactionException.class, DataAccessResourceFailureException.class})
+    ProblemDetail handleDatabaseUnavailable(Exception ex) {
+        logger.warn("La base de datos no está disponible", ex);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                "El servicio no está disponible temporalmente; inténtelo más tarde");
     }
 
     /** Red de seguridad: una restricción de MySQL que el servicio no anticipó (p. ej. una carrera). */

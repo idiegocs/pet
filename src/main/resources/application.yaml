@@ -10,14 +10,26 @@ spring:
     # Van como propiedades del driver, no en la URL, para aplicarse también
     # cuando la URL la pone Testcontainers.
     hikari:
+      # En ms. Sin esto, con MySQL caído cada petición espera 30 s antes de responder 503
+      connection-timeout: 5000
       data-source-properties:
         connectionTimeZone: UTC
         forceConnectionTimeZoneToSession: true
+        # Un servidor que no responde (en vez de rechazar la conexión) no bloquea más de 5 s
+        connectTimeout: 5000
   jpa:
-    # El esquema lo define db/init/*.sql; Hibernate solo comprueba que las entidades encajan
+    # El esquema lo define db/init/*.sql. Hibernate no lo toca ni lo valida al arrancar,
+    # para que la aplicación arranque aunque MySQL esté caído: lo valida DatabaseStartupCheck
+    # cuando hay conexión (y los tests con ddl-auto=validate, ver Surefire en el pom.xml).
     hibernate:
-      ddl-auto: validate
+      ddl-auto: none
     open-in-view: false
+    properties:
+      # Sin conectar al arrancar, Hibernate no puede preguntar a MySQL qué dialecto usar
+      hibernate.boot.allow_jdbc_metadata_access: false
+      jakarta.persistence.database-product-name: MySQL
+      jakarta.persistence.database-major-version: 8
+      jakarta.persistence.database-minor-version: 4
   # RabbitMQ: el contenedor `rabbitmq` que ya corre en la máquina (no está en compose.yaml).
   # Otro usuario se pasa con RABBITMQ_USERNAME / RABBITMQ_PASSWORD.
   rabbitmq:

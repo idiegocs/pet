@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -19,6 +20,7 @@ import org.springframework.data.core.TypeInformation;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.CannotCreateTransactionException;
 
 import java.time.Instant;
 import java.util.List;
@@ -212,6 +214,26 @@ class SpeciesControllerTest {
                 .andExpect(status().isInternalServerError())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.detail").value("Se ha producido un error interno"));
+    }
+
+    @Test
+    void baseDeDatosNoDisponibleAlAbrirLaTransaccionDevuelve503SinDetallesInternos() throws Exception {
+        when(service.findById(1L)).thenThrow(new CannotCreateTransactionException(
+                "Could not open JPA EntityManager for transaction", new RuntimeException("jdbc:mysql://10.0.0.5")));
+
+        mvc.perform(get("/api/v1/species/1"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("El servicio no está disponible temporalmente; inténtelo más tarde"));
+    }
+
+    @Test
+    void conexionPerdidaDuranteLaOperacionDevuelve503() throws Exception {
+        when(service.findById(1L)).thenThrow(new DataAccessResourceFailureException("Communications link failure"));
+
+        mvc.perform(get("/api/v1/species/1"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.detail").value("El servicio no está disponible temporalmente; inténtelo más tarde"));
     }
 
     @Test

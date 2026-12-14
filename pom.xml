@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.dc</groupId>
 	<artifactId>pet</artifactId>
-	<version>0.3.0</version>
+	<version>0.4.0</version>
 	<name/>
 	<description/>
 	<url/>
@@ -201,6 +201,9 @@
 					<systemPropertyVariables>
 						<!-- El log de los tests va a target/logs, no a logs/ (ver log4j2-spring.xml) -->
 						<LOG_PATH>${project.build.directory}/logs</LOG_PATH>
+						<!-- En los tests un esquema que no encaja con las entidades impide arrancar
+						     (en la aplicación solo lo registra DatabaseStartupCheck) -->
+						<spring.jpa.hibernate.ddl-auto>validate</spring.jpa.hibernate.ddl-auto>
 					</systemPropertyVariables>
 				</configuration>
 			</plugin>

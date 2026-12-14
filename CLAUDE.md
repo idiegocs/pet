@@ -18,7 +18,7 @@ Entorno de desarrollo: Windows (PowerShell / Git Bash) e IntelliJ IDEA.
 ./mvnw test -Dtest='PetServiceTest$Crear'        # una clase @Nested
 ./mvnw test -Dtest=PetControllerTest#creaYDevuelve201ConLocation   # un método (no sirve dentro de @Nested)
 ./mvnw test -Dtest='*ServiceTest'                # una capa (también *RepositoryTest, *ControllerTest, *ApiTest)
-./mvnw spring-boot:run                           # arrancar la aplicación (necesita pet-mysql; RabbitMQ es opcional para arrancar)
+./mvnw spring-boot:run                           # arrancar la aplicación (arranca aunque pet-mysql o RabbitMQ estén caídos)
 
 docker compose up -d --wait                      # levantar MySQL (contenedor pet-mysql)
 docker compose down -v                           # borrar MySQL y sus datos (vuelve a ejecutar db/init al levantarlo)
@@ -34,7 +34,7 @@ grep prueba-1 logs/pet.log
 
 En PowerShell usar `.\mvnw.cmd` en lugar de `./mvnw`, con el argumento `-D` completo entre comillas: `.\mvnw.cmd test "-Dtest=*ServiceTest"`.
 
-- **Docker es obligatorio** para arrancar la aplicación (usa `pet-mysql` y, para enviar mensajes, el contenedor `rabbitmq`) y para los tests de integración (Testcontainers levanta su propio MySQL 8.4 con `db/init/` y su propio RabbitMQ, independientes de los de desarrollo). Los tests unitarios (`*ServiceTest`, `*ControllerTest`, `*ValidationTest`, `logging.*Test`, `ProblemDetailRequestIdAdviceTest`, `messaging.rabbit.*Test` salvo `RabbitMessagingTopologyTest`) no lo necesitan.
+- **Docker es obligatorio** para usar la aplicación (`pet-mysql` y, para enviar mensajes, el contenedor `rabbitmq`) y para los tests de integración (Testcontainers levanta su propio MySQL 8.4 con `db/init/` y su propio RabbitMQ, independientes de los de desarrollo). Los tests unitarios (`*ServiceTest`, `*ControllerTest`, `*ValidationTest`, `logging.*Test`, `ProblemDetailRequestIdAdviceTest`, `DatabaseStartupCheckTest`, `messaging.rabbit.*Test` salvo `RabbitMessagingTopologyTest`) no lo necesitan.
 - Swagger UI: `http://localhost:8080/swagger-ui.html` (especificación en `/v3/api-docs`).
 - Cobertura: tras `./mvnw verify`, informe en `target/site/jacoco/index.html`. El build falla si los paquetes `service`, `controller`, `exception`, `messaging*` o `logging` bajan del 80 % de líneas (`jacoco.line.minimum` en el `pom.xml`).
 - Si `./mvnw package` falla al reempaquetar el jar en Windows, suele ser porque hay una instancia de la aplicación usando `target/*.jar`: pararla.
@@ -48,17 +48,19 @@ Capas en `com.dc.pet`, con dependencias en un solo sentido: `controller → serv
 - `repository/`: Spring Data JPA. Filtros opcionales con `Specification` (métodos estáticos en la propia interfaz) y `@EntityGraph` para cargar especie/raza sin consultas N+1.
 - `entity/`: mapeo JPA del esquema existente.
 - `dto/`: records `*Request` (validación con anotaciones que reflejan los tipos de columna; el constructor recorta los textos y pasa a null los opcionales en blanco, antes de validar; `OnCreate` es un grupo para campos obligatorios solo en el alta) y `*Response` con `from(entidad)`; `NamedRef(id, name)` incrusta especie/raza. `@JsonObjectNotEmpty` valida que un `JsonNode` sea un objeto con contenido (el error sale con el nombre del campo).
-- `exception/`: `NotFoundException` (404), `InvalidReferenceException` (400), `ConflictException` (409) y `ApiExceptionHandler`, que devuelve todo error como Problem Details (RFC 9457) con `errors[]` (`field`, `message`) en los fallos de validación y de tipo (p. ej. enum inválido), y traduce `MessagePublishException` a 503 sin exponer detalles del broker. `ProblemDetailRequestIdAdvice` añade `requestId` a todo Problem Details (también a los errores propios de Spring MVC).
+- `exception/`: `NotFoundException` (404), `InvalidReferenceException` (400), `ConflictException` (409) y `ApiExceptionHandler`, que devuelve todo error como Problem Details (RFC 9457) con `errors[]` (`field`, `message`) en los fallos de validación y de tipo (p. ej. enum inválido), y traduce a 503, sin exponer detalles, `MessagePublishException` y los fallos de conexión con la base de datos (`CannotCreateTransactionException`, `DataAccessResourceFailureException`). `ProblemDetailRequestIdAdvice` añade `requestId` a todo Problem Details (también a los errores propios de Spring MVC).
 - `logging/`: `RequestIdFilter` (de los primeros filtros: asigna el requestId y escribe la línea de acceso) y `RequestIds`, **único sitio que conoce la clave `requestId` del MDC**; el resto lo lee con `RequestIds.current()`. Ver "Logging".
 - `messaging/`: publicación de mensajes, independiente del dominio. El puerto `MessagePublisher`, `OutboundMessage` y la configuración (`MessagingProperties`, registrada en `MessagingConfig`) no usan tipos de RabbitMQ; **solo `messaging.rabbit` importa Spring AMQP** (`RabbitMessagePublisher`, `RabbitMessagingConfig`, `RabbitConnectionCheck`). Ver "Mensajería (RabbitMQ)".
-- `config/`: `StartupVersionLogger` y `OpenApiConfig`.
+- `config/`: `StartupVersionLogger`, `DatabaseStartupCheck` y `OpenApiConfig`.
 
 Las especificaciones de comportamiento están en `openspec/` (ver más abajo).
 
 ## Base de datos
 
 - MySQL corre en Docker según `compose.yaml`: `localhost:3306`, base de datos `pet`, usuario `pet`/`pet` (root: `root`). Datos persistidos en el volumen `pet-mysql-data`.
-- **El esquema lo mandan los scripts de `db/init/`** (`01-schema.sql` tablas, `02-data.sql` datos de ejemplo), montados en `/docker-entrypoint-initdb.d`. Hibernate usa `ddl-auto: validate`: no crea ni modifica tablas, solo comprueba al arrancar que las entidades encajan. Un cambio de esquema se hace en `db/init/` y en la entidad a la vez.
+- **El esquema lo mandan los scripts de `db/init/`** (`01-schema.sql` tablas, `02-data.sql` datos de ejemplo), montados en `/docker-entrypoint-initdb.d`. Hibernate no crea ni modifica tablas. Un cambio de esquema se hace en `db/init/` y en la entidad a la vez.
+- **La aplicación arranca aunque MySQL esté caído**: `ddl-auto: none` y Hibernate no lee los metadatos JDBC al arrancar (`hibernate.boot.allow_jdbc_metadata_access: false`, con producto y versión de MySQL fijos en `spring.jpa.properties`). Al terminar de arrancar, `DatabaseStartupCheck` conecta y valida el esquema con el `SchemaManager` de JPA: escribe `INFO` si todo va bien y `ERROR` si no conecta o el esquema no encaja, sin parar la aplicación. Mientras MySQL no responde, las peticiones que lo usan devuelven 503 (en unos 5 s como mucho: `hikari.connection-timeout` y `connectTimeout`), `/actuator/health` muestra `db` en `DOWN` y la conexión se reintenta en cada petición.
+- En los tests sí se exige `ddl-auto: validate` (propiedad de Surefire en el `pom.xml`): un esquema que no encaja hace fallar el arranque del contexto.
 - Los scripts **solo se ejecutan con el volumen vacío**: para aplicar cambios sobre una base existente hay que ejecutarlos a mano o recrear con `docker compose down -v`.
 - Modelo: `species` 1→N `breed` 1→N `pet`. `pet` guarda `species_id` y un `breed_id` opcional (NULL = mestizo). La FK compuesta `pet(breed_id, species_id) → breed(id, species_id)` impide asignar una raza de otra especie; `PetService` lo comprueba antes para devolver un 400 claro.
 - Las columnas `TINYINT UNSIGNED` se mapean como `Integer` con `@JdbcTypeCode(SqlTypes.TINYINT)`; las fechas que rellena MySQL, con `@Generated` e `insertable/updatable = false`.
